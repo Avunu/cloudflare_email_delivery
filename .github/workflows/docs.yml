@@ -21,6 +21,6 @@ jobs:
   docs:
     permissions:
       contents: read # checkout
-    uses: Avunu/site-docs/.github/workflows/check-docs.yml@3661d0691d653ac52e843d792bab8455d0733658 # 2026-10-25
+    uses: Avunu/site-docs/.github/workflows/check-docs.yml@d3a5f272bccb8342614dc8894731ddd09948fb26 # v0.4.2
     with:
       path: cloudflare-email-delivery
