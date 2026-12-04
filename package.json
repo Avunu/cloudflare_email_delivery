@@ -17,7 +17,7 @@
 	"devDependencies": {
 		"@types/node": "^26.6.6",
 		"frappe-types": "^16.7.1",
-		"globals": "^17.14.0",
+		"globals": "^17.15.0",
 		"jiti": "^2.7.0",
 		"oxfmt": "^0.79.0",
 		"oxlint": "^1.94.0",
