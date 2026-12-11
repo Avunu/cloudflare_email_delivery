@@ -17,9 +17,9 @@ export default {
 	shots: [
 		{
 			name: "webhook",
-			route: "/app/email-account/Support",
-			alt: "An Email Account on a Cloudflare domain: its Incoming tab shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons",
-			waitForFn: formReady("Email Account", "Support"),
+			route: "/app/email-domain/example.com",
+			alt: "An Email Domain set to Send via Cloudflare: its Cloudflare Email Receiving section shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons",
+			waitForFn: formReady("Email Domain", "example.com"),
 			actions: [
 				{ eval: 'cur_frm.scroll_to_field("cf_webhook_url");' },
 				{ waitFor: '[data-fieldname="cf_webhook_url"] .control-value' },

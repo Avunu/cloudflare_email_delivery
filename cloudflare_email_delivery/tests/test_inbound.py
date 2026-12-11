@@ -18,13 +18,15 @@ from werkzeug.sansio.request import Request
 from werkzeug.test import TestResponse
 
 from cloudflare_email_delivery import api, relay, relay_user
-from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_account import CloudflareEmailAccount
+from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain import CloudflareEmailDomain
 from cloudflare_email_delivery.inbound import RelayInboundMail
 from cloudflare_email_delivery.relay_user import RELAY_USER
 from cloudflare_email_delivery.tests import fixtures
-from cloudflare_email_delivery.tests.fixtures import DISABLED_ACCOUNT, INBOUND_EMAIL, RELAY_ID, mime
+from cloudflare_email_delivery.tests.fixtures import DOMAIN, INBOUND_EMAIL, RELAY_ID, mime
 
 PATH = "/api/method/cloudflare_email_delivery.api.inbound"
+SALES_ACCOUNT = "_Test CF Inbound Sales"
+SALES_EMAIL = f"sales@{DOMAIN}"
 UNAUTHORIZED = {"ok": False, "error": "unauthorized"}
 
 
@@ -60,8 +62,9 @@ class TestInbound(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.account = fixtures.ensure_fixtures()
-		cls.key = cls.account.cf_webhook_key
-		cls.secret = cls.account.get_password("cf_webhook_secret")
+		cls.domain = cast(CloudflareEmailDomain, fixtures.get_domain())
+		cls.key = cls.domain.cf_webhook_key or ""
+		cls.secret = cls.domain.get_password("cf_webhook_secret")
 		cls.addClassCleanup(fixtures.remove_fixtures)
 
 	def setUp(self):
@@ -270,24 +273,95 @@ class TestInbound(IntegrationTestCase):
 			self.assertEqual(status, 401, key)
 			self.assertEqual(payload, UNAUTHORIZED)
 
-	def test_account_not_receiving(self):
-		disabled = cast(CloudflareEmailAccount, frappe.get_doc("Email Account", DISABLED_ACCOUNT))
-		body = mime(subject="CF inbound closed", msg_id=self.msg_id())
-		# A key exists but incoming is off.
-		self.assertTrue(disabled.cf_webhook_key)
-		status, _payload = self.post(body, key=disabled.cf_webhook_key)
-		self.assertEqual(status, 401)
+	def test_a_domain_that_does_not_send_via_cloudflare_has_no_webhook(self):
+		# The key stays on the record, but the domain is no longer ours.
+		self.domain.db_set("send_via_cloudflare", 0, update_modified=False)
+		self.addCleanup(self.domain.db_set, "send_via_cloudflare", 1, update_modified=False)
+		status, payload = self.post(mime(subject="CF inbound off", msg_id=self.msg_id()))
+		self.assertEqual((status, payload), (401, UNAUTHORIZED))
 
 	def test_form_help_lists_the_codes_the_endpoint_answers(self):
-		# The help under the webhook fields on the Email Account form once said an unknown
+		# The help under the webhook fields on the Email Domain form once said an unknown
 		# key or a disabled account got a 404; both get the 401 above.
 		help_html = frappe.db.get_value(
-			"Custom Field", {"dt": "Email Account", "fieldname": "cf_webhook_help"}, "options"
+			"Custom Field", {"dt": "Email Domain", "fieldname": "cf_webhook_help"}, "options"
 		)
 		answers = help_html.split("Answers:", 1)[1]
 		answered = {int(code) for code in re.findall(r"_respond\((\d{3})", inspect.getsource(api))}
 		self.assertEqual({int(code) for code in re.findall(r"\b\d{3}\b", answers)}, answered)
-		self.assertIn("401 unknown key, incoming disabled or bad signature", answers)
+		self.assertIn("401 unknown key or bad signature", answers)
+
+	# -- routing to the account --------------------------------------------------
+
+	def test_routes_to_the_account_that_owns_the_address(self):
+		other = fixtures.ensure_account(SALES_ACCOUNT, SALES_EMAIL, incoming=True)
+		self.addCleanup(self.remove_account, other.name)
+		_status, sales = self.post(
+			mime(subject="CF inbound sales", msg_id=self.msg_id(), to=SALES_EMAIL), envelope_to=SALES_EMAIL
+		)
+		_status, support = self.post(mime(subject="CF inbound support", msg_id=self.msg_id()))
+		self.assertEqual(self.communication(sales["remote_ref"]).email_account, SALES_ACCOUNT)
+		self.assertEqual(self.communication(support["remote_ref"]).email_account, self.account.name)
+
+	def test_recipient_address_is_matched_without_case(self):
+		shouted = INBOUND_EMAIL.upper()
+		status, payload = self.post(
+			mime(subject="CF inbound case", msg_id=self.msg_id(), to=shouted), envelope_to=shouted
+		)
+		self.assertEqual(status, 200)
+		self.assertEqual(self.communication(payload["remote_ref"]).email_account, self.account.name)
+
+	def test_unknown_address_is_refused_without_a_catch_all(self):
+		stray = f"nobody@{DOMAIN}"
+		status, payload = self.post(
+			mime(subject="CF inbound nobody", msg_id=self.msg_id(), to=stray), envelope_to=stray
+		)
+		self.assertEqual((status, payload["error"]), (422, "no account receives mail for this address"))
+		self.assertFalse(frappe.get_all("Communication", {"subject": "CF inbound nobody"}))
+
+	def test_account_not_receiving_is_not_routed_to(self):
+		# The closed account owns this address but has Enable Incoming off.
+		closed = f"closed@{DOMAIN}"
+		status, _payload = self.post(
+			mime(subject="CF inbound closed", msg_id=self.msg_id(), to=closed), envelope_to=closed
+		)
+		self.assertEqual(status, 422)
+
+	def test_unknown_address_goes_to_the_catch_all(self):
+		self.set_catch_all(self.account.name)
+		stray = f"anything@{DOMAIN}"
+		status, payload = self.post(
+			mime(subject="CF inbound catch-all", msg_id=self.msg_id(), to=stray), envelope_to=stray
+		)
+		self.assertEqual(status, 200)
+		self.assertEqual(self.communication(payload["remote_ref"]).email_account, self.account.name)
+
+	def test_a_catch_all_that_stopped_receiving_refuses(self):
+		self.set_catch_all(self.account.name)
+		frappe.db.set_value("Email Account", self.account.name, "enable_incoming", 0)
+		self.addCleanup(frappe.db.set_value, "Email Account", self.account.name, "enable_incoming", 1)
+		stray = f"anything@{DOMAIN}"
+		status, _payload = self.post(
+			mime(subject="CF inbound catch-all off", msg_id=self.msg_id(), to=stray), envelope_to=stray
+		)
+		self.assertEqual(status, 422)
+
+	def set_catch_all(self, account):
+		self.domain.db_set("cf_catch_all_account", account, update_modified=False)
+		self.addCleanup(self.clear_catch_all)
+
+	def clear_catch_all(self):
+		self.domain.db_set("cf_catch_all_account", None, update_modified=False)
+		# A delivery commits the catch-all along with the message, so clearing it has to be committed too.
+		frappe.db.commit()  # nosemgrep: frappe-nix-test-commit
+
+	def remove_account(self, name):
+		frappe.db.rollback()
+		for communication in frappe.get_all("Communication", {"email_account": name}, pluck="name"):
+			frappe.delete_doc("Communication", communication, force=True, ignore_permissions=True)
+		frappe.delete_doc("Email Account", name, force=True, ignore_permissions=True, ignore_missing=True)
+		# The delivery that filled this account committed on its own, so removing it has to be committed too.
+		frappe.db.commit()  # nosemgrep: frappe-nix-test-commit
 
 	# -- 413 / 503 -------------------------------------------------------------
 
@@ -363,8 +437,9 @@ class TestInboundWsgi(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.account = fixtures.ensure_fixtures()
-		cls.key = cls.account.cf_webhook_key
-		cls.secret = cls.account.get_password("cf_webhook_secret")
+		cls.domain = cast(CloudflareEmailDomain, fixtures.get_domain())
+		cls.key = cls.domain.cf_webhook_key or ""
+		cls.secret = cls.domain.get_password("cf_webhook_secret")
 		cls.addClassCleanup(fixtures.remove_fixtures)
 
 	def tearDown(self):

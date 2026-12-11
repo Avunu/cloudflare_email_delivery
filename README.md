@@ -37,11 +37,11 @@ Full documentation: [docs.avunu.net/cloudflare-email-delivery/docs/](https://doc
 ## Features
 
 - **No SMTP to manage.** An Email Domain with **Send via Cloudflare** holds a Cloudflare account ID and API token instead of SMTP settings, and saving it verifies the token.
-- **No IMAP polling.** An incoming Email Account on that domain gets a **Webhook URL** and a **Webhook Secret** when it is saved. The relay posts every message to the URL; the app checks the HMAC signature and the recipient domain, then creates the Communication (and the _Append To_ document) as Frappe does for a mailbox.
+- **No IMAP polling.** The domain gets one **Webhook URL** and **Webhook Secret** when it is saved, for every address on it. The relay posts every message to the URL; the app checks the HMAC signature and the recipient domain, hands the message to the Email Account that owns the address, then creates the Communication (and the _Append To_ document) as Frappe does for a mailbox.
 - **Threading that survives Cloudflare.** Cloudflare replaces the `Message-ID` of every message it sends. Frappe's own id is added to `References`, and inbound replies are matched on `References` as well as `In-Reply-To`, so a reply lands on the right document.
 - Attachments, inline images (by `Content-ID`), `Reply-To` and the headers Cloudflare allows (`In-Reply-To`, `References`, `X-*`, `Precedence` and others) are sent.
 - Rate limits and transient errors are retried briefly; an invalid token fails the rest of the batch at once; recipients Cloudflare bounces or suppresses up front fail the Email Queue entry with the reason.
-- Copy and regenerate buttons for the webhook credentials on the Email Account form. Only a System Manager can see or regenerate the secret.
+- Copy and regenerate buttons for the webhook credentials on the Email Domain form. Only a System Manager can see or regenerate the secret.
 - Mixed setups work: accounts on other domains keep using SMTP or Frappe Mail.
 - The webhook processes mail as a disabled, least-privilege user, never as Administrator.
 
@@ -74,15 +74,15 @@ You need a Cloudflare account on the Workers Paid plan, with the domain onboarde
 
 1. On the **Email Domain**, tick **Send via Cloudflare** and fill in **Cloudflare Account ID** and **Cloudflare API Token**. Saving verifies the token.
 2. On the **Email Account**, link the domain, set the address and tick **Enable Outgoing**. There is no password and no SMTP server to fill in.
-3. To receive, tick **Enable Incoming**, choose **Append To** and save. Copy the **Webhook URL** and, as a System Manager, the **Webhook Secret** from the **Cloudflare Webhook** buttons into the relay's tenant entry, and route the addresses to the relay Worker in the zone's **Email Routing**.
+3. To receive, tick **Enable Incoming**, choose **Append To** and save. Then, on the **Email Domain**, copy the **Webhook URL** and, as a System Manager, the **Webhook Secret** from the **Cloudflare Webhook** buttons into the relay's tenant entry, and route the addresses to the relay Worker in the zone's **Email Routing**. Mail goes to the account that owns the address, or to the domain's **Catch-all Account**.
 
 Every setting is described in [docs/configuration.md](docs/configuration.md); the steps are in [docs/sending.md](docs/sending.md) and [docs/receiving.md](docs/receiving.md).
 
 ## How It Works
 
-- `extend_doctype_class` stacks the app's controllers on **Email Domain** and **Email Account**; each one calls the stock controller for anything that is not on a Cloudflare domain. On a Cloudflare domain, the Email Domain verifies the API token instead of testing SMTP and IMAP connections, and the Email Account clears its server fields, generates the webhook key and secret once, builds the webhook URL and turns the scheduler's IMAP pull into a no-op.
+- `extend_doctype_class` stacks the app's controllers on **Email Domain** and **Email Account**; each one calls the stock controller for anything that is not on a Cloudflare domain. On a Cloudflare domain, the Email Domain verifies the API token instead of testing SMTP and IMAP connections and generates the webhook key and secret once and builds the webhook URL, and the Email Account clears its server fields and turns the scheduler's IMAP pull into a no-op.
 - The `override_email_send` hook receives each recipient's copy of an Email Queue entry. For an account on a Cloudflare domain it posts the message to the Email Sending API; for any other account it sends through Frappe Mail or SMTP, as core would.
-- `cloudflare_email_delivery.api.inbound` is the webhook: a guest, POST-only endpoint that verifies the relay's HMAC signature, checks the recipient domain and passes the raw message to `InboundMail`, run as a disabled, least-privilege user. Each status code tells the relay whether to retry; [docs/webhook.md](docs/webhook.md) lists them.
+- `cloudflare_email_delivery.api.inbound` is the webhook: a guest, POST-only endpoint that verifies the relay's HMAC signature, checks the recipient domain, picks the Email Account by recipient address and passes the raw message to `InboundMail`, run as a disabled, least-privilege user. Each status code tells the relay whether to retry; [docs/webhook.md](docs/webhook.md) lists them.
 
 The design is described in [docs/development/architecture.md](docs/development/architecture.md).
 

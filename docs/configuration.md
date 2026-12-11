@@ -3,34 +3,32 @@ title: Configuration
 description: Every setting Cloudflare Email Delivery reads, the site config keys it depends on, who may do what, and everything the app adds to a site.
 nav_title: Configuration
 order: 2
-updated: 2026-11-06
+updated: 2026-12-11
 ---
 
 The app has no settings page of its own. It is configured on two documents you already use, Email Domain and Email Account, plus a few keys of the site config. This page lists them, then lists everything the app adds to your site.
 
 ## Email Domain
 
-The **Cloudflare Email Sending** section sits at the end of the Email Domain form.
+The **Cloudflare Email Sending** section and, below it, the **Cloudflare Email Receiving** section sit at the end of the Email Domain form.
 
-| Field                     | What it does                                                                                                                                                                                                                           | Default  |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| **Send via Cloudflare**   | Sends the mail of every Email Account on this domain through the Cloudflare Email Sending API, and lets those accounts receive from the relay. Saving the domain then checks the token instead of connecting to SMTP and IMAP servers. | Unticked |
-| **Cloudflare Account ID** | The ID of the Cloudflare account that owns the domain's Email Sending. Required when **Send via Cloudflare** is ticked.                                                                                                                | Empty    |
-| **Cloudflare API Token**  | An account-owned or personal API token with the _Email Sending: Edit_ permission, stored encrypted. Required when **Send via Cloudflare** is ticked.                                                                                   | Empty    |
+| Field                     | What it does                                                                                                                                                                                                                           | Default                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Send via Cloudflare**   | Sends the mail of every Email Account on this domain through the Cloudflare Email Sending API, and lets those accounts receive from the relay. Saving the domain then checks the token instead of connecting to SMTP and IMAP servers. | Unticked                                          |
+| **Cloudflare Account ID** | The ID of the Cloudflare account that owns the domain's Email Sending. Required when **Send via Cloudflare** is ticked.                                                                                                                | Empty                                             |
+| **Cloudflare API Token**  | An account-owned or personal API token with the _Email Sending: Edit_ permission, stored encrypted. Required when **Send via Cloudflare** is ticked.                                                                                   | Empty                                             |
+| **Webhook URL**           | Where the relay posts this domain's mail: `https://<HOST_NAME>/api/method/cloudflare_email_delivery.api.inbound?key=<WEBHOOK_KEY>`. Read-only. Rebuilt on every save, and shown while **Send via Cloudflare** is ticked.               | Built on save                                     |
+| **Webhook Key**           | The random part of the URL that identifies the domain. Read-only, and never changed once set.                                                                                                                                          | 43 random characters, generated on the first save |
+| **Webhook Secret**        | The secret the relay signs every delivery with, stored encrypted. Read-only; change it with **Regenerate Webhook Secret**.                                                                                                             | 43 random characters, generated on the first save |
+| **Catch-all Account**     | The Email Account that takes mail for addresses on this domain that no account owns. It must be on this domain, with **Enable Incoming** ticked. Without one, such mail is refused.                                                    | Empty                                             |
 
-The domain's own SMTP fields are hidden while **Send via Cloudflare** is ticked. Saving an Email Domain also re-saves every Email Account linked to it; that is Frappe's behaviour, and it keeps each account's webhook key and secret.
+The domain's own SMTP fields are hidden while **Send via Cloudflare** is ticked. Saving an Email Domain also re-saves every Email Account linked to it; that is Frappe's behaviour. Unticking **Send via Cloudflare** hides the **Webhook URL** but keeps the key and secret, so ticking it again does not change what the relay holds.
 
 ## Email Account
 
 An Email Account sends and receives through Cloudflare when its **Domain** is an Email Domain with **Send via Cloudflare** ticked. You do not tick anything on the account for that: saving it sets the hidden **Cloudflare Enabled** check from the domain.
 
-On such an account, saving also clears **Incoming Server**, **Outgoing Server**, **Use IMAP**, **Use STARTTLS** and **Awaiting password**, and skips Frappe's connection tests and password check. The **Cloudflare Email Receiving** section on the **Incoming** tab then shows:
-
-| Field              | What it does                                                                                                                                                                                                               | Default                                           |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **Webhook URL**    | Where the relay posts this account's mail: `https://<HOST_NAME>/api/method/cloudflare_email_delivery.api.inbound?key=<WEBHOOK_KEY>`. Read-only. Rebuilt on every save, and shown only while **Enable Incoming** is ticked. | Built on save                                     |
-| **Webhook Key**    | The random part of the URL that identifies the account. Read-only, and never changed once set.                                                                                                                             | 43 random characters, generated on the first save |
-| **Webhook Secret** | The secret the relay signs every delivery with, stored encrypted. Read-only; change it with **Regenerate Webhook Secret**.                                                                                                 | 43 random characters, generated on the first save |
+On such an account, saving also clears **Incoming Server**, **Outgoing Server**, **Use IMAP**, **Use STARTTLS** and **Awaiting password**, and skips Frappe's connection tests and password check. The account has no webhook of its own: with **Enable Incoming** ticked, it receives the mail the domain's webhook routes to its **Email Address**.
 
 The standard Email Account fields keep their meaning: **Enable Outgoing** and **Enable Incoming**, **Append To**, **Attachment Limit (MB)**, **Create Contacts from Incoming Emails**, **Enable Automatic Linking in Documents**, **Notify if unreplied**, **Enable Auto Reply**, **Default Incoming** and **Default Outgoing**. The **Pull Emails** button is removed from an incoming Cloudflare account, because the relay pushes mail and there is nothing to pull.
 
@@ -44,12 +42,12 @@ The standard Email Account fields keep their meaning: **Enable Outgoing** and **
 
 ## Roles and permissions
 
-| Who                                               | What they can do                                                                                                                                                       |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Anyone who can open the Email Account             | Sees the **Webhook URL** and **Webhook Key**, and uses **Copy Webhook URL**.                                                                                           |
-| A System Manager with write access to the account | Also sees **Copy Webhook Secret** and **Regenerate Webhook Secret**. The server checks both the role and the write permission.                                         |
-| The relay (a guest request)                       | Posts mail to the webhook. It is let in by the signature, not by a login, and the message is then processed as the relay user.                                         |
-| `cloudflare-email-relay@relay.invalid`            | The disabled user the webhook processes mail as. Its only role, **Cloudflare Email Relay**, has no desk access and may read and write only the Communications it owns. |
+| Who                                              | What they can do                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anyone who can open the Email Domain             | Sees the **Webhook URL** and **Webhook Key**, and uses **Copy Webhook URL**.                                                                                           |
+| A System Manager with write access to the domain | Also sees **Copy Webhook Secret** and **Regenerate Webhook Secret**. The server checks both the role and the write permission.                                         |
+| The relay (a guest request)                      | Posts mail to the webhook. It is let in by the signature, not by a login, and the message is then processed as the relay user.                                         |
+| `cloudflare-email-relay@relay.invalid`           | The disabled user the webhook processes mail as. Its only role, **Cloudflare Email Relay**, has no desk access and may read and write only the Communications it owns. |
 
 ## What the app adds to your site
 
@@ -57,17 +55,18 @@ This is the complete list, so you can see what installing or migrating changes.
 
 ### Custom fields
 
-| Document      | Field (fieldname, type)                                                                                                                | Notes                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Email Domain  | **Cloudflare Email Sending** (`cloudflare_email_section`, Section Break)                                                               | After **Sent Folder Name**                                                                 |
-| Email Domain  | **Send via Cloudflare** (`send_via_cloudflare`, Check)                                                                                 |                                                                                            |
-| Email Domain  | **Cloudflare Account ID** (`cf_account_id`, Data)                                                                                      | Shown and required when **Send via Cloudflare** is ticked                                  |
-| Email Domain  | **Cloudflare API Token** (`cf_api_token`, Password)                                                                                    | Shown and required when **Send via Cloudflare** is ticked                                  |
-| Email Account | **Cloudflare Enabled** (`cf_enabled`, Check)                                                                                           | Hidden, read-only, after **Domain**                                                        |
-| Email Account | **Cloudflare Email Receiving** (`cf_receiving_section`, Section Break)                                                                 | On the **Incoming** tab; shown when **Cloudflare Enabled** and **Enable Incoming** are set |
-| Email Account | **Webhook URL** (`cf_webhook_url`, Data), **Webhook Key** (`cf_webhook_key`, Data), **Webhook Secret** (`cf_webhook_secret`, Password) | Read-only                                                                                  |
-| Email Account | An HTML field (`cf_webhook_help`) that summarises the webhook's headers and answers                                                    |                                                                                            |
-| Communication | **Relay Id** (`cf_relay_id`, Data)                                                                                                     | Hidden, read-only, after `uid`                                                             |
+| Document      | Field (fieldname, type)                                                                                                                | Notes                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Email Domain  | **Cloudflare Email Sending** (`cloudflare_email_section`, Section Break)                                                               | After **Sent Folder Name**                                |
+| Email Domain  | **Send via Cloudflare** (`send_via_cloudflare`, Check)                                                                                 |                                                           |
+| Email Domain  | **Cloudflare Account ID** (`cf_account_id`, Data)                                                                                      | Shown and required when **Send via Cloudflare** is ticked |
+| Email Domain  | **Cloudflare API Token** (`cf_api_token`, Password)                                                                                    | Shown and required when **Send via Cloudflare** is ticked |
+| Email Domain  | **Cloudflare Email Receiving** (`cf_receiving_section`, Section Break)                                                                 | Shown when **Send via Cloudflare** is ticked              |
+| Email Domain  | **Webhook URL** (`cf_webhook_url`, Data), **Webhook Key** (`cf_webhook_key`, Data), **Webhook Secret** (`cf_webhook_secret`, Password) | Read-only                                                 |
+| Email Domain  | **Catch-all Account** (`cf_catch_all_account`, Link to Email Account)                                                                  |                                                           |
+| Email Domain  | An HTML field (`cf_webhook_help`) that summarises the webhook's headers and answers                                                    |                                                           |
+| Email Account | **Cloudflare Enabled** (`cf_enabled`, Check)                                                                                           | Hidden, read-only, after **Domain**                       |
+| Communication | **Relay Id** (`cf_relay_id`, Data)                                                                                                     | Hidden, read-only, after `uid`                            |
 
 ### Property settings
 
@@ -80,19 +79,20 @@ This is the complete list, so you can see what installing or migrating changes.
 
 | Where                      | Change                                                                                                                                                                                                                                                                                                                                  |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Email Domain               | Extended with `extend_doctype_class`. A domain with **Send via Cloudflare** checks its API token on save instead of connecting to SMTP and IMAP. Any other domain runs Frappe's checks.                                                                                                                                                 |
-| Email Account              | Extended with `extend_doctype_class`. An account on a Cloudflare domain clears its server fields, generates and keeps its webhook key and secret, builds its **Webhook URL**, never connects to an SMTP or IMAP server and returns nothing when the scheduler pulls mail. Any other account runs Frappe's code.                         |
+| Email Domain               | Extended with `extend_doctype_class`. A domain with **Send via Cloudflare** checks its API token on save instead of connecting to SMTP and IMAP, generates and keeps its webhook key and secret, and builds its **Webhook URL**. Any other domain runs Frappe's checks.                                                                 |
+| Email Domain               | `doctype_js` adds the **Cloudflare Webhook** button group (**Copy Webhook URL**, **Copy Webhook Secret**, **Regenerate Webhook Secret**) on a saved domain with **Send via Cloudflare** ticked.                                                                                                                                         |
+| Email Account              | Extended with `extend_doctype_class`. An account on a Cloudflare domain clears its server fields, never connects to an SMTP or IMAP server and returns nothing when the scheduler pulls mail. Any other account runs Frappe's code.                                                                                                     |
 | Email Account              | For every account on the site, Cloudflare or not: when you save an account as **Default Incoming** or **Default Outgoing**, the flag is cleared on the other accounts directly in the database. Frappe would load and save each of them, which re-runs their connection checks and fails when one of their mail servers is unreachable. |
-| Email Account              | `doctype_js` adds the **Cloudflare Webhook** button group (**Copy Webhook URL**, **Copy Webhook Secret**, **Regenerate Webhook Secret**) and removes **Pull Emails** on a saved incoming account of a Cloudflare domain.                                                                                                                |
+| Email Account              | `doctype_js` removes **Pull Emails** on a saved incoming account of a Cloudflare domain.                                                                                                                                                                                                                                                |
 | Email Queue                | The `override_email_send` hook sends every outgoing message. For an account on a Cloudflare domain it calls the Cloudflare API; for any other account it sends through Frappe Mail or SMTP, as Frappe would.                                                                                                                            |
 | Role, User, Custom DocPerm | The relay role, user and permission rule described in [Install and upgrade](install.md#what-installing-sets-up), created on install and reset on every migrate.                                                                                                                                                                         |
 
 ### Endpoints
 
-| Method                                                    | Who can call it                                     | What it does                                                      |
-| --------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
-| `cloudflare_email_delivery.api.inbound`                   | Anyone (POST only); the signature is the credential | The webhook. See [The webhook contract](webhook.md).              |
-| `cloudflare_email_delivery.api.get_webhook_secret`        | A System Manager with write access to the account   | Returns the account's webhook secret, for **Copy Webhook Secret** |
-| `cloudflare_email_delivery.api.regenerate_webhook_secret` | A System Manager with write access to the account   | Replaces the webhook secret and keeps the key and URL             |
+| Method                                                    | Who can call it                                     | What it does                                                     |
+| --------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
+| `cloudflare_email_delivery.api.inbound`                   | Anyone (POST only); the signature is the credential | The webhook. See [The webhook contract](webhook.md).             |
+| `cloudflare_email_delivery.api.get_webhook_secret`        | A System Manager with write access to the domain    | Returns the domain's webhook secret, for **Copy Webhook Secret** |
+| `cloudflare_email_delivery.api.regenerate_webhook_secret` | A System Manager with write access to the domain    | Replaces the webhook secret and keeps the key and URL            |
 
 The app adds no doctypes and no scheduled jobs.

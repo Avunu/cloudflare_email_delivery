@@ -1,12 +1,15 @@
 # Copyright (c) 2026, Avunu LLC and contributors
 # For license information, please see license.txt
-"""Email Domain: the Cloudflare account behind a domain, and the ``override_email_send``
-hook that routes an Email Queue entry through the Cloudflare Email Sending API."""
+"""Email Domain: the Cloudflare account behind a domain, the webhook the Cloudflare email
+relay delivers its mail to, and the ``override_email_send`` hook that routes an Email Queue
+entry through the Cloudflare Email Sending API."""
 
 import email
 import email.policy
+import secrets
 from email.utils import parseaddr
 from typing import TYPE_CHECKING, cast
+from urllib.parse import urlsplit
 
 import frappe
 from frappe import _, safe_encode
@@ -14,9 +17,21 @@ from frappe.email.doctype.email_domain.email_domain import (
 	EmailDomain as BaseEmailDomain,
 )
 from frappe.types import DF
+from frappe.utils import get_url
 
 from cloudflare_email_delivery import cloudflare_api
 from cloudflare_email_delivery.cloudflare_api import CloudflareEmailError, CloudflareSendingSession
+
+# Hosts on which a plain-http site URL is accepted for the webhook URL: the local
+# `wrangler dev` + bench loop has no TLS. Anything else must be https, because the
+# URL carries the key and the body carries customer mail.
+LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+INBOUND_METHOD = "cloudflare_email_delivery.api.inbound"
+
+
+def new_token() -> str:
+	"""32 random bytes -> 43 URL-safe characters; the same shape the Odoo module uses."""
+	return secrets.token_urlsafe(32)
 
 
 class CloudflareEmailDomain(BaseEmailDomain):
@@ -26,7 +41,76 @@ class CloudflareEmailDomain(BaseEmailDomain):
 	if TYPE_CHECKING:
 		cf_account_id: DF.Data
 		cf_api_token: DF.Password
+		cf_catch_all_account: DF.Link | None
+		cf_webhook_key: DF.Data | None
+		cf_webhook_secret: DF.Password | None
+		cf_webhook_url: DF.Data | None
 		send_via_cloudflare: DF.Check
+
+	def validate(self):
+		"""Core's connection checks (skipped for a Cloudflare domain, see below), then the
+		webhook: one key, secret and URL per domain, whatever number of accounts receive on it."""
+		super().validate()
+		if not self.send_via_cloudflare:
+			# Keep the key and secret, so turning Cloudflare back on does not orphan the relay.
+			self.cf_webhook_url = None
+			return
+		self.ensure_webhook_credentials()
+		self.validate_webhook_key_unique()
+		self.validate_catch_all_account()
+		self.set_webhook_url()
+
+	def ensure_webhook_credentials(self):
+		"""Generate the key and secret once. Never rotate here: the relay was deployed
+		with these values."""
+		if not self.cf_webhook_key:
+			self.cf_webhook_key = new_token()
+		if not self.get_password("cf_webhook_secret", raise_exception=False):
+			# Encrypted into __Auth by _save_passwords() on save.
+			self.cf_webhook_secret = new_token()
+
+	def validate_webhook_key_unique(self):
+		clash = frappe.db.exists(
+			"Email Domain", {"cf_webhook_key": self.cf_webhook_key, "name": ("!=", self.name)}
+		)
+		if clash:
+			frappe.throw(_("Webhook key already in use by Email Domain {0}").format(clash))
+
+	def validate_catch_all_account(self):
+		"""The account that takes mail for addresses no account owns must itself receive
+		mail, and on this domain."""
+		if not self.cf_catch_all_account:
+			return
+		account = frappe.db.get_value(
+			"Email Account", self.cf_catch_all_account, ["domain", "enable_incoming"], as_dict=True
+		)
+		if not account or account.domain != self.name or not account.enable_incoming:
+			frappe.throw(
+				_(
+					"Catch-all Account {0} must be an Email Account on this domain with Enable Incoming ticked."
+				).format(self.cf_catch_all_account)
+			)
+
+	def get_webhook_url(self) -> str | None:
+		if not self.cf_webhook_key:
+			return None
+		return f"{get_url().rstrip('/')}/api/method/{INBOUND_METHOD}?key={self.cf_webhook_key}"
+
+	def set_webhook_url(self):
+		self.cf_webhook_url = self.get_webhook_url()
+		self.validate_webhook_url_scheme()
+
+	def validate_webhook_url_scheme(self):
+		parts = urlsplit(self.cf_webhook_url or "")
+		if parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in LOOPBACK_HOSTS):
+			return
+		if frappe.conf.developer_mode or frappe.in_test:
+			return
+		frappe.throw(
+			_(
+				"The webhook URL ({0}) must be https: set <code>host_name</code> in the site config to the site's public https address."
+			).format(self.cf_webhook_url)
+		)
 
 	def validate_incoming_server_conn(self):
 		"""No IMAP/POP server: inbound mail arrives from the Cloudflare email relay."""

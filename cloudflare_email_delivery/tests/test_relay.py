@@ -105,6 +105,13 @@ class TestEnvelope(unittest.TestCase):
 		self.assertIsNone(relay.recipient_domain("nobody"))
 		self.assertIsNone(relay.recipient_domain(None))
 
+	def test_recipient_address(self):
+		self.assertEqual(relay.recipient_address("Support <Support@Acme.Example>"), "support@acme.example")
+		self.assertEqual(relay.recipient_address(" a@b.test. "), "a@b.test")
+		self.assertIsNone(relay.recipient_address("nobody"))
+		self.assertIsNone(relay.recipient_address("@b.test"))
+		self.assertIsNone(relay.recipient_address(None))
+
 	def test_message_ids(self):
 		self.assertEqual(relay.message_ids("<a@x> <b@y>\r\n\t<c@z>"), ["a@x", "b@y", "c@z"])
 		self.assertEqual(relay.message_ids(None), [])

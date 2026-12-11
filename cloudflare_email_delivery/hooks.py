@@ -33,7 +33,10 @@ extend_doctype_class = {
 	],
 }
 override_email_send = ["cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain.send"]
-doctype_js = {"Email Account": "public/js/email_account.js"}
+doctype_js = {
+	"Email Account": "public/js/email_account.js",
+	"Email Domain": "public/js/email_domain.js",
+}
 # The least-privilege user the relay webhook processes mail as (relay_user.py).
 after_install = "cloudflare_email_delivery.relay_user.ensure_relay_user"
 after_migrate = "cloudflare_email_delivery.relay_user.ensure_relay_user"
