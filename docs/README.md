@@ -3,7 +3,7 @@ title: Cloudflare Email Delivery
 description: Send and receive Frappe email through Cloudflare, with no SMTP or IMAP server to run or poll.
 nav_title: Overview
 order: 0
-updated: 2026-11-06
+updated: 2026-12-11
 ---
 
 Running email for a Frappe or ERPNext site usually means SMTP credentials for sending, an IMAP mailbox the scheduler polls for receiving, and a mail provider in between. Cloudflare Email Delivery replaces both for sites whose domains are on Cloudflare. Outgoing mail goes straight from Frappe to the Cloudflare Email Sending API. Incoming mail is pushed to the site by the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay), a Cloudflare Worker, over a signed HTTPS webhook, and Frappe processes it the way it processes mail it pulls from a mailbox: **Append To**, auto-replies, attachments, notifications and reply threading work as before.
@@ -20,9 +20,9 @@ An Email Domain with **Send via Cloudflare** holds a Cloudflare account ID and A
 
 ### Receiving without IMAP polling
 
-An incoming Email Account on that domain gets a **Webhook URL** and a **Webhook Secret** when you save it. The relay posts every message to the URL, the app checks its signature and recipient domain, and the message becomes a Communication on the account's **Append To** document. See [Receive mail from the relay](receiving.md).
+The domain itself gets a **Webhook URL** and a **Webhook Secret** when you save it, one pair for every address on it. The relay posts every message to the URL, the app checks its signature and recipient domain, and the message becomes a Communication on the **Append To** document of the Email Account that owns the address. See [Receive mail from the relay](receiving.md).
 
-![An Email Account on a Cloudflare domain: its Incoming tab shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons](screenshots/webhook-light.webp)
+![An Email Domain set to Send via Cloudflare: its Cloudflare Email Receiving section shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons](screenshots/webhook-light.webp)
 
 ### Replies that land on the right document
 

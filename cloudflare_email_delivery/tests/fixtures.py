@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Avunu LLC and contributors
 # For license information, please see license.txt
-"""Shared fixtures for the site-backed tests: a Cloudflare Email Domain, an incoming
-and an outgoing Email Account on it, and a MIME builder."""
+"""Shared fixtures for the site-backed tests: a Cloudflare Email Domain (which owns the
+webhook key and secret), an incoming and an outgoing Email Account on it, and a MIME builder."""
 
 import time
 from contextlib import AbstractContextManager, nullcontext
@@ -48,6 +48,10 @@ def ensure_domain():
 			}
 		).insert(ignore_permissions=True)
 	return domain
+
+
+def get_domain():
+	return frappe.get_doc("Email Domain", DOMAIN)
 
 
 def ensure_account(name, email_id, *, incoming=False, outgoing=False, **values):

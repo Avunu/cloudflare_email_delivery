@@ -3,7 +3,7 @@ title: Send mail through Cloudflare
 description: Point an Email Domain at Cloudflare Email Sending, set up the Email Accounts on it, and see what is sent and what happens when a send fails.
 nav_title: Sending
 order: 3
-updated: 2026-11-06
+updated: 2026-12-11
 ---
 
 Outgoing mail keeps going through Frappe's Email Queue as before. What changes is the last step: instead of handing each message to an SMTP server, the app posts it to the Cloudflare Email Sending API.
@@ -32,7 +32,7 @@ Saving asks Cloudflare whether the token is active. If it is not, or if Cloudfla
 
 There is no password and no SMTP server to fill in. Saving clears the server fields and hides the password, IMAP and SMTP settings, because the account has no mail server. Tick **Default Outgoing** if this account should send the site's mail when no other account matches. The **Outgoing** tab's other options, such as **Always use this email address as sender address** and **Add Reply-To header**, keep working.
 
-To receive on the same account, carry on with [Receive mail from the relay](receiving.md).
+To receive on the same domain, carry on with [Receive mail from the relay](receiving.md).
 
 ## What is sent
 

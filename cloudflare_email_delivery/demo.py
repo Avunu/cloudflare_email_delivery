@@ -3,15 +3,15 @@
 
 """Demo data for frappe-demo and the screenshots in docs/screenshots/.
 
-One Email Domain that sends via Cloudflare, one Email Account on it that also
-receives from the relay (Append To ToDo), and a short support conversation fed
+One Email Domain that sends and receives via Cloudflare, one Email Account on it that
+takes the relay's mail (Append To ToDo), and a short support conversation fed
 through the same inbound path the webhook uses: a customer's message, the
 reply sent from the desk, and the customer's answer, which threads onto the
 same ToDo through ``References`` although its ``In-Reply-To`` names the id
 Cloudflare gave the reply.
 
 Nothing reaches Cloudflare: the token check is mocked, no mail is sent, and the
-webhook credentials come from the demo seed so the screenshots stay the same.
+domain's webhook credentials come from the demo seed so the screenshots stay the same.
 """
 
 import random
@@ -26,6 +26,7 @@ import frappe
 
 from cloudflare_email_delivery import cloudflare_api
 from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_account import CloudflareEmailAccount
+from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain import CloudflareEmailDomain
 from cloudflare_email_delivery.inbound import RelayInboundMail
 from cloudflare_email_delivery.relay_user import acting_as_relay_user, ensure_relay_user
 
@@ -81,26 +82,38 @@ def _receive(account: Any, raw: bytes) -> Any:
 		return RelayInboundMail(raw, account, append_to=account.append_to).process()
 
 
-def _setup_domain() -> None:
+def _setup_domain(seed: int) -> CloudflareEmailDomain:
 	if frappe.db.exists("Email Domain", DOMAIN):
-		return
-	domain = frappe.get_doc(
-		{
-			"doctype": "Email Domain",
-			"domain_name": DOMAIN,
-			"send_via_cloudflare": 1,
-			"cf_account_id": CF_ACCOUNT_ID,
-			"cf_api_token": CF_API_TOKEN,
-		}
+		return cast(CloudflareEmailDomain, frappe.get_doc("Email Domain", DOMAIN))
+	rng = random.Random(seed)
+	domain = cast(
+		CloudflareEmailDomain,
+		frappe.get_doc(
+			{
+				"doctype": "Email Domain",
+				"domain_name": DOMAIN,
+				"send_via_cloudflare": 1,
+				"cf_account_id": CF_ACCOUNT_ID,
+				"cf_api_token": CF_API_TOKEN,
+				# Seeded instead of secrets.token_urlsafe, so the webhook URL is the same in every shot.
+				"cf_webhook_key": rng.randbytes(32).hex()[:43],
+				"cf_webhook_secret": rng.randbytes(32).hex()[:43],
+			}
+		),
 	)
-	with patch.object(cloudflare_api, "verify_token"):
+	with _host_name(HOST_NAME), patch.object(cloudflare_api, "verify_token"):
 		domain.insert(ignore_permissions=True)
+		if not domain.cf_webhook_url:
+			# A frappe-nix dev bench's mail guard disarms the controller's validate(), which
+			# builds the URL in production; run that one step of it here.
+			domain.set_webhook_url()
+			domain.db_set("cf_webhook_url", domain.cf_webhook_url, update_modified=False)
+	return domain
 
 
-def _setup_account(seed: int) -> CloudflareEmailAccount:
+def _setup_account() -> CloudflareEmailAccount:
 	if frappe.db.exists("Email Account", ACCOUNT):
 		return cast(CloudflareEmailAccount, frappe.get_doc("Email Account", ACCOUNT))
-	rng = random.Random(seed)
 	account = cast(
 		CloudflareEmailAccount,
 		frappe.get_doc(
@@ -112,19 +125,10 @@ def _setup_account(seed: int) -> CloudflareEmailAccount:
 				"enable_outgoing": 1,
 				"enable_incoming": 1,
 				"append_to": "ToDo",
-				# Seeded instead of secrets.token_urlsafe, so the webhook URL is the same in every shot.
-				"cf_webhook_key": rng.randbytes(32).hex()[:43],
-				"cf_webhook_secret": rng.randbytes(32).hex()[:43],
 			}
 		),
 	)
-	with _host_name(HOST_NAME):
-		account.insert(ignore_permissions=True)
-		if not account.cf_webhook_url:
-			# A frappe-nix dev bench's mail guard disarms the controller's validate(), which
-			# builds the URL in production; run that one step of it here.
-			account.set_webhook_url()
-			account.db_set("cf_webhook_url", account.cf_webhook_url, update_modified=False)
+	account.insert(ignore_permissions=True)
 	return account
 
 
@@ -186,6 +190,6 @@ def _setup_conversation(account: Any, today: date) -> None:
 def setup(ctx: dict[str, Any]) -> None:
 	"""Create the demo once; ``ctx["today"]`` dates the conversation and ``ctx["seed"]`` the webhook key."""
 	ensure_relay_user()
-	_setup_domain()
-	account = _setup_account(int(ctx.get("seed") or 1))
+	_setup_domain(int(ctx.get("seed") or 1))
+	account = _setup_account()
 	_setup_conversation(account, ctx["today"])

@@ -1,8 +1,8 @@
 # Copyright (c) 2026, Avunu LLC and contributors
 # For license information, please see license.txt
 """The Email Account and Email Domain extensions: a Cloudflare-domain account has no
-IMAP/POP or SMTP server and carries the webhook credentials, and anything else goes
-through core's controller unchanged."""
+IMAP/POP or SMTP server, its domain carries the webhook credentials, and anything else
+goes through core's controller unchanged."""
 
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -15,11 +15,11 @@ from frappe.tests import IntegrationTestCase
 from cloudflare_email_delivery import cloudflare_api
 from cloudflare_email_delivery.cloudflare_api import CloudflareEmailError
 from cloudflare_email_delivery.cloudflare_email_delivery.custom import email_domain
-from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_account import (
+from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_account import CloudflareEmailAccount
+from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain import (
 	INBOUND_METHOD,
-	CloudflareEmailAccount,
+	CloudflareEmailDomain,
 )
-from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain import CloudflareEmailDomain
 from cloudflare_email_delivery.tests import fixtures
 from cloudflare_email_delivery.tests.fixtures import (
 	ACCOUNT_ID,
@@ -60,55 +60,16 @@ class TestEmailAccount(IntegrationTestCase):
 		self.assertIsInstance(account, CloudflareEmailAccount)
 		self.assertIsInstance(account, EmailAccount)
 
-	def test_cloudflare_account_has_no_servers_and_gets_credentials(self):
+	def test_cloudflare_account_has_no_servers(self):
 		account = get_account(INBOUND_ACCOUNT)
 		self.assertEqual(account.cf_enabled, 1)
 		self.assertFalse(account.use_imap)
 		self.assertFalse(account.email_server)
 		self.assertFalse(account.smtp_server)
-		self.assertEqual(len(account.cf_webhook_key or ""), 43)
-		self.assertTrue(account.get_password("cf_webhook_secret"))
-		self.assertEqual(
-			account.cf_webhook_url,
-			f"{frappe.utils.get_url().rstrip('/')}/api/method/{INBOUND_METHOD}?key={account.cf_webhook_key}",
-		)
 
-	def test_credentials_are_never_rotated_on_save(self):
-		account = get_account(INBOUND_ACCOUNT)
-		key, secret = account.cf_webhook_key, account.get_password("cf_webhook_secret")
-		account.save(ignore_permissions=True)
-		account = get_account(INBOUND_ACCOUNT)
-		self.assertEqual(account.cf_webhook_key, key)
-		self.assertEqual(account.get_password("cf_webhook_secret"), secret)
-
-	def test_outgoing_only_account_has_no_webhook_url(self):
-		account = get_account(OUTBOUND_ACCOUNT)
-		self.assertTrue(account.cf_webhook_key)
-		self.assertIsNone(account.cf_webhook_url)
-		account.cf_webhook_key = None
-		self.assertIsNone(account.get_webhook_url())
-
-	def test_webhook_key_must_be_unique(self):
-		account = get_account(DISABLED_ACCOUNT)
-		account.cf_webhook_key = get_account(INBOUND_ACCOUNT).cf_webhook_key
-		with self.assertRaises(frappe.ValidationError):
-			account.save(ignore_permissions=True)
-		account.cf_webhook_key = None
-		account.validate_webhook_key_unique()
-
-	def test_webhook_url_must_be_https_in_production(self):
-		account = get_account(INBOUND_ACCOUNT)
-		for url in ("https://erp.example.com/x", "http://localhost:8000/x", "http://127.0.0.1/x"):
-			account.cf_webhook_url = url
-			account.validate_webhook_url_scheme()
-		account.cf_webhook_url = "http://erp.example.com/x"
-		account.validate_webhook_url_scheme()  # tests and developer mode accept it
-		with (
-			patch.object(frappe, "in_test", False),
-			patch.dict(frappe.conf, {"developer_mode": 0}),
-			self.assertRaises(frappe.ValidationError),
-		):
-			account.validate_webhook_url_scheme()
+	def test_the_account_has_no_webhook_of_its_own(self):
+		self.assertFalse(frappe.get_meta("Email Account").has_field("cf_webhook_key"))
+		self.assertFalse(frappe.get_meta("Email Account").has_field("cf_webhook_secret"))
 
 	def test_one_default_outgoing(self):
 		self.addCleanup(self.remove_second_default)
@@ -177,7 +138,6 @@ class TestEmailAccount(IntegrationTestCase):
 		get_inbound.assert_called_once_with()
 		get_incoming.assert_called_once_with(True, "ALL")
 		validate.assert_called_once_with()
-		self.assertFalse(account.cf_webhook_key)
 
 
 class TestEmailDomain(IntegrationTestCase):
@@ -195,6 +155,79 @@ class TestEmailDomain(IntegrationTestCase):
 		domain = frappe.get_doc("Email Domain", DOMAIN)
 		self.assertIsInstance(domain, CloudflareEmailDomain)
 		self.assertIsInstance(domain, EmailDomain)
+
+	def test_gets_webhook_credentials(self):
+		domain = get_domain()
+		self.assertEqual(len(domain.cf_webhook_key or ""), 43)
+		self.assertTrue(domain.get_password("cf_webhook_secret"))
+		self.assertEqual(
+			domain.cf_webhook_url,
+			f"{frappe.utils.get_url().rstrip('/')}/api/method/{INBOUND_METHOD}?key={domain.cf_webhook_key}",
+		)
+
+	def test_credentials_are_never_rotated_on_save(self):
+		domain = get_domain()
+		key, secret = domain.cf_webhook_key, domain.get_password("cf_webhook_secret")
+		with patch.object(cloudflare_api, "verify_token", return_value={"status": "active"}):
+			domain.save(ignore_permissions=True)
+		domain = get_domain()
+		self.assertEqual(domain.cf_webhook_key, key)
+		self.assertEqual(domain.get_password("cf_webhook_secret"), secret)
+
+	def test_other_domains_have_no_webhook_url(self):
+		domain = get_domain()
+		key = domain.cf_webhook_key
+		domain.send_via_cloudflare = 0
+		with patch.object(EmailDomain, "validate"):
+			domain.validate()
+		self.assertIsNone(domain.cf_webhook_url)
+		# The key stays, so turning Cloudflare back on does not orphan the relay.
+		self.assertEqual(domain.cf_webhook_key, key)
+		domain.cf_webhook_key = None
+		self.assertIsNone(domain.get_webhook_url())
+
+	def test_webhook_key_must_be_unique(self):
+		domain = get_domain()
+		other = cast(
+			CloudflareEmailDomain, frappe.get_doc({"doctype": "Email Domain", "domain_name": "clash.example"})
+		)
+		other.cf_webhook_key = domain.cf_webhook_key
+		with self.assertRaises(frappe.ValidationError):
+			other.validate_webhook_key_unique()
+		other.cf_webhook_key = "a-different-key"
+		other.validate_webhook_key_unique()
+
+	def test_webhook_url_must_be_https_in_production(self):
+		domain = get_domain()
+		for url in ("https://erp.example.com/x", "http://localhost:8000/x", "http://127.0.0.1/x"):
+			domain.cf_webhook_url = url
+			domain.validate_webhook_url_scheme()
+		domain.cf_webhook_url = "http://erp.example.com/x"
+		domain.validate_webhook_url_scheme()  # tests and developer mode accept it
+		with (
+			patch.object(frappe, "in_test", False),
+			patch.dict(frappe.conf, {"developer_mode": 0}),
+			self.assertRaises(frappe.ValidationError),
+		):
+			domain.validate_webhook_url_scheme()
+
+	def test_catch_all_must_receive_on_this_domain(self):
+		domain = get_domain()
+		domain.cf_catch_all_account = None
+		domain.validate_catch_all_account()
+		domain.cf_catch_all_account = INBOUND_ACCOUNT
+		domain.validate_catch_all_account()
+		for refused in (DISABLED_ACCOUNT, "No Such Account"):
+			domain.cf_catch_all_account = refused
+			with self.assertRaises(frappe.ValidationError):
+				domain.validate_catch_all_account()
+
+	def test_catch_all_on_another_domain_is_refused(self):
+		domain = get_domain()
+		frappe.db.set_value("Email Account", INBOUND_ACCOUNT, "domain", None)
+		domain.cf_catch_all_account = INBOUND_ACCOUNT
+		with self.assertRaises(frappe.ValidationError):
+			domain.validate_catch_all_account()
 
 	def test_no_imap_check_for_a_cloudflare_domain(self):
 		with patch.object(EmailDomain, "validate_incoming_server_conn") as core:

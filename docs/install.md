@@ -3,7 +3,7 @@ title: Install and upgrade
 description: Install Cloudflare Email Delivery on a Frappe v16 bench, see what the install adds to the site, and upgrade or remove it.
 nav_title: Install
 order: 1
-updated: 2026-10-26
+updated: 2026-12-11
 ---
 
 Cloudflare Email Delivery installs like any Frappe app. It has no build step of its own and no setup wizard: once it is installed, you switch an Email Domain to Cloudflare as [Send mail through Cloudflare](sending.md) describes.
@@ -33,11 +33,11 @@ bench get-app https://github.com/Avunu/cloudflare_email_delivery --branch main
 
 The custom fields and property settings come with the app and are synced into the site on install and on every migrate:
 
-| Document      | What is added                                                                                                                                                                                                                                                                            |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Email Domain  | A **Cloudflare Email Sending** section with **Send via Cloudflare**, **Cloudflare Account ID** and **Cloudflare API Token**. **Incoming Server** and **Outgoing Server** are no longer required when **Send via Cloudflare** is ticked, and the **Outgoing Settings** section is hidden. |
-| Email Account | A hidden, read-only **Cloudflare Enabled** check, and a **Cloudflare Email Receiving** section on the **Incoming** tab with **Webhook URL**, **Webhook Key** and **Webhook Secret**. On an account whose domain sends via Cloudflare, the password, IMAP and SMTP fields are hidden.     |
-| Communication | A hidden, read-only **Relay Id** field that records which relay delivery created the Communication.                                                                                                                                                                                      |
+| Document      | What is added                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Email Domain  | A **Cloudflare Email Sending** section with **Send via Cloudflare**, **Cloudflare Account ID** and **Cloudflare API Token**, and a **Cloudflare Email Receiving** section with **Webhook URL**, **Webhook Key**, **Webhook Secret** and **Catch-all Account**. **Incoming Server** and **Outgoing Server** are no longer required when **Send via Cloudflare** is ticked, and the **Outgoing Settings** section is hidden. |
+| Email Account | A hidden, read-only **Cloudflare Enabled** check. On an account whose domain sends via Cloudflare, the password, IMAP and SMTP fields are hidden.                                                                                                                                                                                                                                                                          |
+| Communication | A hidden, read-only **Relay Id** field that records which relay delivery created the Communication.                                                                                                                                                                                                                                                                                                                        |
 
 The full list of fields is in [Configuration](configuration.md#what-the-app-adds-to-your-site).
 

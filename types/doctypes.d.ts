@@ -258,12 +258,6 @@ declare global {
 			dsn_notify_type?: "SUCCESS" | "FAILURE" | "DELAY" | "SUCCESS,FAILURE" | "SUCCESS,FAILURE,DELAY" | "NEVER" | "" | null;
 			/** Cloudflare Enabled · Check · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.json */
 			cf_enabled?: 0 | 1;
-			/** Webhook URL · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.json */
-			cf_webhook_url?: string | null;
-			/** Webhook Key · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.json */
-			cf_webhook_key?: string | null;
-			/** Webhook Secret · Password · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.json */
-			cf_webhook_secret?: string | null;
 		}
 
 		/**
@@ -308,6 +302,14 @@ declare global {
 			cf_account_id?: string | null;
 			/** Cloudflare API Token · Password · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
 			cf_api_token?: string | null;
+			/** Webhook URL · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
+			cf_webhook_url?: string | null;
+			/** Webhook Key · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
+			cf_webhook_key?: string | null;
+			/** Catch-all Account · Link → Email Account · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
+			cf_catch_all_account?: string | null;
+			/** Webhook Secret · Password · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
+			cf_webhook_secret?: string | null;
 		}
 
 		/**
