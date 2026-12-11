@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.2.0](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.1.0...v16.2.0) (2026-12-11)
+
+
+### Features
+
+* **inbound:** move the relay webhook from Email Account to Email Domain ([#111](https://github.com/Avunu/cloudflare_email_delivery/issues/111)) ([6f655ba](https://github.com/Avunu/cloudflare_email_delivery/commit/6f655ba83d82c63a38577c25408e3dee9aa87c7c))
+
 ## [16.1.0](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.0.0...v16.1.0) (2026-11-20)
 
 
