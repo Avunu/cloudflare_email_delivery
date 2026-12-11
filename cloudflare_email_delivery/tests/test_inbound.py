@@ -351,8 +351,8 @@ class TestInbound(IntegrationTestCase):
 		self.addCleanup(self.clear_catch_all)
 
 	def clear_catch_all(self):
-		# A delivery commits the catch-all along with the message, so clearing it has to be committed too.
 		self.domain.db_set("cf_catch_all_account", None, update_modified=False)
+		# A delivery commits the catch-all along with the message, so clearing it has to be committed too.
 		frappe.db.commit()  # nosemgrep: frappe-nix-test-commit
 
 	def remove_account(self, name):
@@ -360,6 +360,7 @@ class TestInbound(IntegrationTestCase):
 		for communication in frappe.get_all("Communication", {"email_account": name}, pluck="name"):
 			frappe.delete_doc("Communication", communication, force=True, ignore_permissions=True)
 		frappe.delete_doc("Email Account", name, force=True, ignore_permissions=True, ignore_missing=True)
+		# The delivery that filled this account committed on its own, so removing it has to be committed too.
 		frappe.db.commit()  # nosemgrep: frappe-nix-test-commit
 
 	# -- 413 / 503 -------------------------------------------------------------
