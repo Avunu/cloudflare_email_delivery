@@ -19,7 +19,7 @@ Send and receive Frappe email through Cloudflare, with no SMTP or IMAP server
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/webhook-dark.webp">
-  <img src="docs/screenshots/webhook-light.webp" alt="An Email Domain set to Send via Cloudflare: its Cloudflare Email Receiving section shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons">
+  <img src="docs/screenshots/webhook-light.webp" alt="An Email Account on a Cloudflare domain: its Incoming tab shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons">
 </picture>
 
 </div>
