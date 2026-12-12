@@ -14,11 +14,11 @@ CTX = {"today": datetime.date(2026, 1, 15), "seed": 1, "company": None, "erpnext
 
 
 class TestDemo(IntegrationTestCase):
-	def test_setup_makes_a_cloudflare_domain_and_account(self):
+	def test_setup_makes_a_cloudflare_domain_with_a_webhook_and_an_account(self):
 		host_name = frappe.local.conf.get("host_name")
 		demo.setup(CTX)
 		self.assertEqual(frappe.db.get_value("Email Domain", demo.DOMAIN, "send_via_cloudflare"), 1)
-		url = frappe.db.get_value("Email Account", demo.ACCOUNT, "cf_webhook_url")
+		url = frappe.db.get_value("Email Domain", demo.DOMAIN, "cf_webhook_url")
 		assert isinstance(url, str)
 		self.assertTrue(
 			url.startswith(f"{demo.HOST_NAME}/api/method/cloudflare_email_delivery.api.inbound?key=")

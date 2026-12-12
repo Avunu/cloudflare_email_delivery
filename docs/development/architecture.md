@@ -3,38 +3,41 @@ title: How it works
 description: "The design behind Cloudflare Email Delivery: the hooks it registers, the outbound and inbound paths, threading, and the relay user."
 nav_title: How it works
 order: 10
-updated: 2026-10-26
+updated: 2026-12-11
 ---
 
 This page describes the design behind the code, for developers. For commands, tests and CI, see [Develop Cloudflare Email Delivery](README.md).
 
 ## Where things live
 
-| File                                                                          | What                                                                                                  |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `cloudflare_email_delivery/hooks.py`                                          | The hooks below                                                                                       |
-| `cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.py`  | The Email Domain extension and the `override_email_send` hook, with the Frappe Mail and SMTP fallback |
-| `cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.py` | The Email Account extension: webhook key, secret and URL, no IMAP or SMTP                             |
-| `cloudflare_email_delivery/cloudflare_email_delivery/custom/*.json`           | The custom fields and property settings on Email Account, Email Domain and Communication              |
-| `cloudflare_email_delivery/public/js/email_account.js`                        | The **Cloudflare Webhook** buttons                                                                    |
-| `cloudflare_email_delivery/api.py`                                            | The inbound webhook and the desk helpers for the secret                                               |
-| `cloudflare_email_delivery/relay.py`                                          | The relay's wire contract: signatures and envelope headers, with no Frappe import                     |
-| `cloudflare_email_delivery/inbound.py`                                        | `RelayInboundMail`, Frappe's `InboundMail` that also threads on `References`                          |
-| `cloudflare_email_delivery/relay_user.py`                                     | The least-privilege user the webhook processes mail as                                                |
-| `cloudflare_email_delivery/cloudflare_api.py`                                 | The Cloudflare Email Sending API client, with no Frappe import                                        |
-| `cloudflare_email_delivery/demo.py`                                           | The demo data for `frappe-demo` and the screenshots                                                   |
-| `marketplace/`                                                                | The marketplace listing and the screenshot spec                                                       |
+| File                                                                          | What                                                                                                                                        |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cloudflare_email_delivery/hooks.py`                                          | The hooks below                                                                                                                             |
+| `cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.py`  | The Email Domain extension with the webhook key, secret and URL, and the `override_email_send` hook, with the Frappe Mail and SMTP fallback |
+| `cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.py` | The Email Account extension: no IMAP or SMTP                                                                                                |
+| `cloudflare_email_delivery/cloudflare_email_delivery/custom/*.json`           | The custom fields and property settings on Email Account, Email Domain and Communication                                                    |
+| `cloudflare_email_delivery/public/js/email_domain.js`                         | The **Cloudflare Webhook** buttons                                                                                                          |
+| `cloudflare_email_delivery/public/js/email_account.js`                        | Removes **Pull Emails** from an incoming Cloudflare account                                                                                 |
+| `cloudflare_email_delivery/api.py`                                            | The inbound webhook and the desk helpers for the secret                                                                                     |
+| `cloudflare_email_delivery/patches/`                                          | Moves the webhook fields from Email Account to Email Domain on migrate                                                                      |
+| `cloudflare_email_delivery/relay.py`                                          | The relay's wire contract: signatures and envelope headers, with no Frappe import                                                           |
+| `cloudflare_email_delivery/inbound.py`                                        | `RelayInboundMail`, Frappe's `InboundMail` that also threads on `References`                                                                |
+| `cloudflare_email_delivery/relay_user.py`                                     | The least-privilege user the webhook processes mail as                                                                                      |
+| `cloudflare_email_delivery/cloudflare_api.py`                                 | The Cloudflare Email Sending API client, with no Frappe import                                                                              |
+| `cloudflare_email_delivery/demo.py`                                           | The demo data for `frappe-demo` and the screenshots                                                                                         |
+| `marketplace/`                                                                | The marketplace listing and the screenshot spec                                                                                             |
 
 ## Hooks
 
-| Hook                             | Target                                       | Purpose                                                                                          |
-| -------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `extend_doctype_class`           | Email Domain → `CloudflareEmailDomain`       | Verify the API token instead of testing SMTP and IMAP connections                                |
-| `extend_doctype_class`           | Email Account → `CloudflareEmailAccount`     | Clear the server fields, generate the webhook key and secret, build the URL, no-op the IMAP pull |
-| `override_email_send`            | `email_domain.send`                          | Send through the Email Sending API, or through Frappe Mail or SMTP for other accounts            |
-| `doctype_js`                     | Email Account → `public/js/email_account.js` | The copy and regenerate buttons                                                                  |
-| `after_install`, `after_migrate` | `relay_user.ensure_relay_user`               | Create the relay user, role and permission rule, or reset them to least privilege                |
-| `before_uninstall`               | `relay_user.remove_relay_user`               | Remove the relay user, role and permission rule                                                  |
+| Hook                             | Target                                       | Purpose                                                                                                               |
+| -------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `extend_doctype_class`           | Email Domain → `CloudflareEmailDomain`       | Verify the API token instead of testing SMTP and IMAP connections, generate the webhook key and secret, build the URL |
+| `extend_doctype_class`           | Email Account → `CloudflareEmailAccount`     | Clear the server fields, no-op the IMAP pull                                                                          |
+| `override_email_send`            | `email_domain.send`                          | Send through the Email Sending API, or through Frappe Mail or SMTP for other accounts                                 |
+| `doctype_js`                     | Email Domain → `public/js/email_domain.js`   | The copy and regenerate buttons                                                                                       |
+| `doctype_js`                     | Email Account → `public/js/email_account.js` | Drops the **Pull Emails** button                                                                                      |
+| `after_install`, `after_migrate` | `relay_user.ensure_relay_user`               | Create the relay user, role and permission rule, or reset them to least privilege                                     |
+| `before_uninstall`               | `relay_user.remove_relay_user`               | Remove the relay user, role and permission rule                                                                       |
 
 The controllers are extensions, not overrides: each subclasses the stock controller, and Frappe stacks it with any other app that extends or overrides the same doctype. Every method checks whether the account's domain has `send_via_cloudflare` and calls `super()` when it does not. The one exception is `CloudflareEmailAccount.there_must_be_only_one_default`, which replaces Frappe's version for every account: it clears the other accounts' default flags with one database update instead of loading and saving each of them, which would re-run their connection checks.
 
@@ -58,11 +61,11 @@ In a test run without `frappe.flags.testing_email`, `send` stores the message in
 `api.inbound` is a guest, POST-only whitelisted method. It never lets an exception escape, because Frappe would turn it into a `417` or `500` with a traceback, and the relay reads `417` as a permanent rejection. In order, it:
 
 1. refuses a `Content-Length` over 26 MiB (`413`);
-2. finds the Email Account with that `cf_webhook_key` and **Enable Incoming**, on a Cloudflare domain (`401` otherwise);
-3. reads the body, checks its size again, and verifies the signature with `relay.verify_signature` (`401`);
+2. finds the Email Domain with that `cf_webhook_key` and **Send via Cloudflare** (`401` otherwise);
+3. reads the body, checks its size again, and verifies the signature against the domain's secret with `relay.verify_signature` (`401`);
 4. decodes and checks the envelope headers (`422`) and prepends them as `Delivered-To` and `Return-Path` when the message lacks them;
-5. checks that the domain of `Delivered-To`, or of the envelope recipient, is the account's domain or its address's domain (`422`);
-6. switches to the relay user with `acting_as_relay_user` (`503` when the user is missing) and calls `_deliver`.
+5. checks that the domain of `Delivered-To`, or of the envelope recipient, is the Email Domain (`422`), then picks the Email Account with `_find_account`: the one on the domain with **Enable Incoming** whose `email_id` is that address (case-insensitive), else the domain's `cf_catch_all_account` if it still has **Enable Incoming**, else `422`;
+6. switches to the relay user with `acting_as_relay_user` (`503` when the user is missing) and calls `_deliver` with that account.
 
 `_deliver` returns the existing Communication when one carries the same `cf_relay_id` for the account. Otherwise it runs `RelayInboundMail.process()`, which also returns the existing Communication for a known `Message-ID`, records `cf_relay_id` on a new one, commits, then sends the auto-reply and the notifications. `SentEmailInInboxError` (the account's own mail coming back) is a `200` with no reference; a `ValidationError` is a `422`; anything else is rolled back, logged, stored as an Unhandled Email, and answered `500`. `store_unhandled_email` is Frappe's `handle_bad_emails` without its IMAP condition.
 
@@ -82,4 +85,4 @@ Frappe's `InboundMail.process` saves attachments and re-saves the new Communicat
 
 ## Webhook credentials
 
-`ensure_webhook_credentials` generates the key and the secret once, each `secrets.token_urlsafe(32)`, and never rotates them on save: saving an Email Domain re-saves every account on it, and the relay holds these values. `regenerate_webhook_secret` replaces only the secret, through `set_encrypted_password`, so the URL stays valid. `set_webhook_url` rebuilds the URL from `get_url()` on every save and refuses anything but `https`, except on loopback hosts, in developer mode and in tests.
+`ensure_webhook_credentials`, on the Email Domain, generates the key and the secret once, each `secrets.token_urlsafe(32)`, and never rotates them on save: the relay holds these values. They belong to the domain because Cloudflare Email Routing and the relay's tenants are set up per domain, while the account only decides what a message becomes. `regenerate_webhook_secret` replaces only the secret, through `set_encrypted_password`, so the URL stays valid. `set_webhook_url` rebuilds the URL from `get_url()` on every save and refuses anything but `https`, except on loopback hosts, in developer mode and in tests.

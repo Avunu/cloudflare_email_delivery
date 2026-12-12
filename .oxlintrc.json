@@ -57,7 +57,10 @@
 			}
 		},
 		{
-			"files": ["cloudflare_email_delivery/public/js/email_account.js"],
+			"files": [
+				"cloudflare_email_delivery/public/js/email_account.js",
+				"cloudflare_email_delivery/public/js/email_domain.js"
+			],
 			"globals": {
 				"$": "readonly",
 				"AMEND": "readonly",

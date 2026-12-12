@@ -142,15 +142,25 @@ def first_header(body: bytes, name: str) -> str | None:
 	return re.sub(rb"\r?\n[ \t]+", b" ", found.group(1)).decode("utf-8", "replace").strip()
 
 
-def recipient_domain(address: str | None) -> str | None:
-	"""The lower-cased domain of an address (``Name <a@b>`` or bare), or ``None``."""
+def recipient_address(address: str | None) -> str | None:
+	"""The lower-cased bare address of ``Name <a@b>`` or ``a@b``, or ``None`` without an ``@``."""
 	if not address:
 		return None
 	_name, addr = parseaddr(address)
-	addr = addr or address.strip()
+	addr = (addr or address).strip()
 	if "@" not in addr:
 		return None
-	return addr.rsplit("@", 1)[1].strip().rstrip(".").lower() or None
+	local, domain = addr.rsplit("@", 1)
+	domain = domain.strip().rstrip(".")
+	if not local or not domain:
+		return None
+	return f"{local}@{domain}".lower()
+
+
+def recipient_domain(address: str | None) -> str | None:
+	"""The lower-cased domain of an address (``Name <a@b>`` or bare), or ``None``."""
+	addr = recipient_address(address)
+	return addr.rsplit("@", 1)[1] if addr else None
 
 
 def message_ids(value: str | None) -> list[str]:

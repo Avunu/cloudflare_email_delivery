@@ -3,7 +3,7 @@ title: Develop Cloudflare Email Delivery
 description: Set up the dev shell, run the tests and checks the way CI does, retake the screenshots, and see how CI and releases work for this repository.
 nav_title: Development
 order: 9
-updated: 2026-10-26
+updated: 2026-12-11
 ---
 
 This page is for people changing the app. [How it works](architecture.md) explains the design behind the code. The managed files, checks and release flow that every Avunu app shares are described once in the frappe-nix [app standards documentation](https://docs.avunu.net/frappe-nix/docs/app-standards/); this page covers what is specific to this repository.
@@ -43,7 +43,7 @@ The tests are in `cloudflare_email_delivery/tests/`. Coverage must stay at 80% o
 | `test_outbound.py`       | `frappe.sendmail` through a Cloudflare account, end to end: one API call per recipient with the threading headers                                 |
 | `test_inbound.py`        | The webhook, in-process with a fake request and twice through the real WSGI app                                                                   |
 | `test_threading.py`      | A reply threads by `References` when its `In-Reply-To` names Cloudflare's `Message-ID`                                                            |
-| `test_desk_api.py`       | The secret helpers: System Manager only, and regenerating keeps the key                                                                           |
+| `test_desk_api.py`       | The secret helpers on the Email Domain: System Manager only, and regenerating keeps the key                                                       |
 | `test_relay_user.py`     | The relay user's least-privilege shape, the install and migrate hooks that keep it, and the session switch                                        |
 | `test_demo.py`           | The demo data that `frappe-demo` and the screenshots use                                                                                          |
 

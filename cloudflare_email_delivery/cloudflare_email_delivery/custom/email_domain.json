@@ -42,6 +42,75 @@
             "label": "Cloudflare API Token",
             "mandatory_depends_on": "eval:doc.send_via_cloudflare",
             "module": "Cloudflare Email Delivery"
+        },
+        {
+            "depends_on": "eval:doc.send_via_cloudflare",
+            "dt": "Email Domain",
+            "fieldname": "cf_receiving_section",
+            "fieldtype": "Section Break",
+            "insert_after": "cf_api_token",
+            "label": "Cloudflare Email Receiving",
+            "module": "Cloudflare Email Delivery"
+        },
+        {
+            "description": "Give this to the relay fleet's onboarding as the tenant's <code>inboundUrl</code>. One URL serves every address on this domain. Built from <code>host_name</code> in the site config; it embeds the key below.",
+            "dt": "Email Domain",
+            "fieldname": "cf_webhook_url",
+            "fieldtype": "Data",
+            "insert_after": "cf_receiving_section",
+            "label": "Webhook URL",
+            "length": 512,
+            "module": "Cloudflare Email Delivery",
+            "no_copy": 1,
+            "read_only": 1
+        },
+        {
+            "dt": "Email Domain",
+            "fieldname": "cf_webhook_key",
+            "fieldtype": "Data",
+            "insert_after": "cf_webhook_url",
+            "label": "Webhook Key",
+            "length": 64,
+            "module": "Cloudflare Email Delivery",
+            "no_copy": 1,
+            "read_only": 1,
+            "search_index": 1
+        },
+        {
+            "description": "Takes mail for addresses on this domain that no Email Account owns. Leave empty to refuse them. Must have <em>Enable Incoming</em> ticked.",
+            "dt": "Email Domain",
+            "fieldname": "cf_catch_all_account",
+            "fieldtype": "Link",
+            "insert_after": "cf_webhook_key",
+            "label": "Catch-all Account",
+            "module": "Cloudflare Email Delivery",
+            "options": "Email Account"
+        },
+        {
+            "dt": "Email Domain",
+            "fieldname": "cf_column_break_wh",
+            "fieldtype": "Column Break",
+            "insert_after": "cf_catch_all_account",
+            "module": "Cloudflare Email Delivery"
+        },
+        {
+            "description": "The relay signs every delivery with this (the tenant's <code>secret</code>). Use <em>Copy Webhook Secret</em> / <em>Regenerate Webhook Secret</em> (System Manager).",
+            "dt": "Email Domain",
+            "fieldname": "cf_webhook_secret",
+            "fieldtype": "Password",
+            "insert_after": "cf_column_break_wh",
+            "label": "Webhook Secret",
+            "module": "Cloudflare Email Delivery",
+            "no_copy": 1,
+            "read_only": 1
+        },
+        {
+            "dt": "Email Domain",
+            "fieldname": "cf_webhook_help",
+            "fieldtype": "HTML",
+            "insert_after": "cf_webhook_secret",
+            "module": "Cloudflare Email Delivery",
+            "options": "<p>Every inbound message is posted to the Webhook URL as <code>message/rfc822</code> with <code>X-Email-Relay-Id</code>, <code>-Tenant</code>, <code>-Timestamp</code> (Unix seconds, &plusmn;300 s), <code>-Signature</code> (<code>v1=</code> hex HMAC-SHA256 over <code>&lt;timestamp&gt;.</code> + body), <code>-Envelope-From</code>/<code>-To</code> and <code>-Attempt</code>. The Email Account whose address the message was routed to, with <em>Enable Incoming</em> ticked, receives it; otherwise the Catch-all Account does. Answers: 200 delivered, 401 unknown key or bad signature, 413 too large, 422 refused (wrong domain, no account for the address, invalid message), 500 and 503 retried by the relay.</p>"
         }
     ],
     "doctype": "Email Domain",
