@@ -25,9 +25,9 @@ prek install
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `frappe-test --ci`         | Runs the tests the way CI's `ci / test` does, with coverage                                                         |
 | `frappe-test --reuse-site` | Runs the tests on the dev site as it is                                                                             |
-| `yarn check`               | Checks the formatting, lints and type-checks the desk script (`public/js/email_account.js`) and the screenshot spec |
-| `yarn lint:py`             | Runs ruff on the Python code                                                                                        |
-| `yarn typecheck:py`        | Runs ty on the Python code against the dev bench                                                                    |
+| `pnpm run check`           | Checks the formatting, lints and type-checks the desk script (`public/js/email_account.js`) and the screenshot spec |
+| `pnpm run lint:py`         | Runs ruff on the Python code                                                                                        |
+| `pnpm run typecheck:py`    | Runs ty on the Python code against the dev bench                                                                    |
 | `frappe-shots`             | Rebuilds the demo site (`cloudflare_email_delivery/demo.py`) and retakes the screenshots in `docs/screenshots/`     |
 | `prek run --all-files`     | Runs every pre-commit hook on the whole repository, as CI's `ci / lint` does                                        |
 
