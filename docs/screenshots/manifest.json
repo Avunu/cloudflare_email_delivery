@@ -42,7 +42,7 @@
 	{
 		"name": "webhook",
 		"theme": "dark",
-		"alt": "An Email Account on a Cloudflare domain: its Incoming tab shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons",
+		"alt": "An Email Domain set to Send via Cloudflare: its Cloudflare Email Receiving section shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons",
 		"featured": true,
 		"readme": "hero",
 		"width": 2880,
@@ -52,7 +52,7 @@
 	{
 		"name": "webhook",
 		"theme": "light",
-		"alt": "An Email Account on a Cloudflare domain: its Incoming tab shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons",
+		"alt": "An Email Domain set to Send via Cloudflare: its Cloudflare Email Receiving section shows the Webhook URL, key and secret for the relay, and the Cloudflare Webhook buttons",
 		"featured": true,
 		"readme": "hero",
 		"width": 2880,
