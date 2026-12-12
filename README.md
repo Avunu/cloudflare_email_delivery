@@ -30,7 +30,7 @@ Send and receive Frappe email through Cloudflare, with no SMTP or IMAP server
 
 Running e-mail for a Frappe or ERPNext site usually means SMTP credentials, IMAP polling and a mail provider in between. This app replaces both for sites whose domains are on Cloudflare. Outgoing mail goes from Frappe's `override_email_send` hook straight to the **Cloudflare Email Sending** REST API. Incoming mail arrives from the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay), a Worker that pushes each message to the site over a signed HTTPS webhook, and is handed to Frappe's own `InboundMail`, the same path IMAP polling uses. _Append To_, auto-replies, attachments, notifications and reply threading behave as they do for a mailbox.
 
-It is the Frappe adapter of Avunu's Cloudflare Email suite, beside the relay, the Odoo module [`mail_cloudflare`](https://github.com/Avunu/avunu-odoo-addons/tree/18.0/mail_cloudflare) and the [WordPress plugin](https://github.com/Avunu/wordpress-cloudflare-email).
+It is the Frappe adapter of Avunu's [Cloudflare Email suite](https://github.com/Avunu/cloudflare-email), beside the relay, the Odoo module [`mail_cloudflare`](https://github.com/Avunu/mail-addons/tree/18.0/mail_cloudflare) and the [WordPress plugin](https://github.com/Avunu/wordpress-cloudflare-email). The suite's documentation, at [docs.avunu.net/cloudflare-email/](https://docs.avunu.net/cloudflare-email/), covers deploying the relay and the inbound contract.
 
 Full documentation: [docs.avunu.net/cloudflare-email-delivery/docs/](https://docs.avunu.net/cloudflare-email-delivery/docs/).
 

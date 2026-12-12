@@ -6,7 +6,7 @@ order: 6
 updated: 2026-12-11
 ---
 
-This page is for whoever runs the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay) or writes another sender for the webhook. The relay's README is the reference for the wire contract; this page describes how this app implements it.
+This page is for whoever runs the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay) or writes another sender for the webhook. The suite's [inbound contract](https://docs.avunu.net/cloudflare-email/docs/reference/inbound-contract/) is the reference for the wire contract; this page describes how this app implements it.
 
 ## The request
 

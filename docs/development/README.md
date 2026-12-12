@@ -96,8 +96,8 @@ The `Docs` workflow (`.github/workflows/docs.yml`) checks this documentation whe
 
 - Python is formatted with ruff: tabs, double quotes and a line length of 110. Every source file starts with the copyright header the `validate_copyright` hook checks; `docs/` is excluded from it.
 - `cloudflare_api.py` and `relay.py` import nothing from Frappe, so they can be tested without a site. Keep them that way.
-- `cloudflare_api.py` derives from the Odoo module `mail_cloudflare` in [Avunu/avunu-odoo-addons](https://github.com/Avunu/avunu-odoo-addons) and is relicensed here under MIT by its copyright holder. The two encode the same API facts; change them together.
-- `relay.py` implements the contract in the [relay's README](https://github.com/Avunu/cloudflare-email-relay). The test vector `sign("key", 1700000000, b"hello")` is shared by every implementation.
+- `cloudflare_api.py` derives from the Odoo module `mail_cloudflare`, written in Avunu/avunu-odoo-addons and now in [Avunu/mail-addons](https://github.com/Avunu/mail-addons), and is relicensed here under MIT by its copyright holder. The two encode the same API facts; change them together.
+- `relay.py` implements the suite's [inbound contract](https://docs.avunu.net/cloudflare-email/docs/reference/inbound-contract/). The test vector `sign("key", 1700000000, b"hello")` is shared by every implementation: it is kept as data in [Avunu/cloudflare-email](https://github.com/Avunu/cloudflare-email/blob/main/spec/inbound-contract.json), whose CI fails if `tests/test_relay.py` stops pinning it.
 - The app ships no patches. Anything a site needs must happen in `after_install` and `after_migrate`, as `relay_user.ensure_relay_user` does.
 - Never edit a file whose header says frappe-nix manages it, or the text between `frappe-nix:begin` and `frappe-nix:end` markers in `README.md`. `nix run --no-pure-eval .#frappe-init -- --check` reports drift.
 
