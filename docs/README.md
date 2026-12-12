@@ -58,4 +58,4 @@ The webhook answers each delivery with a status code that tells the relay whethe
 
 The source is at [github.com/Avunu/cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery). Release notes are on the [GitHub releases page](https://github.com/Avunu/cloudflare_email_delivery/releases), and release-please writes them to `CHANGELOG.md` with the first release.
 
-The app is one part of Avunu's Cloudflare Email suite, beside the relay, the Odoo module [mail_cloudflare](https://github.com/Avunu/avunu-odoo-addons/tree/18.0/mail_cloudflare) and the [WordPress plugin](https://github.com/Avunu/wordpress-cloudflare-email).
+The app is one part of Avunu's [Cloudflare Email suite](https://docs.avunu.net/cloudflare-email/), beside the relay, the Odoo module [mail_cloudflare](https://github.com/Avunu/mail-addons/tree/18.0/mail_cloudflare) and the [WordPress plugin](https://github.com/Avunu/wordpress-cloudflare-email). The suite's documentation covers deploying the relay and adding this site to it as a tenant.
