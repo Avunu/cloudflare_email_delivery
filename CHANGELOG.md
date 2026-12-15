@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.2.1](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.0...v16.2.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **patches:** sync the custom fields before remove_account_webhook_fields ([#118](https://github.com/Avunu/cloudflare_email_delivery/issues/118)) ([c662c6a](https://github.com/Avunu/cloudflare_email_delivery/commit/c662c6a0035e0adfb2f4d8b197412bfa6a2c5911))
+
 ## [16.2.0](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.1.0...v16.2.0) (2026-12-11)
 
 
