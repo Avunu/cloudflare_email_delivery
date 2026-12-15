@@ -4,4 +4,5 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+cloudflare_email_delivery.patches.sync_customizations
 cloudflare_email_delivery.patches.remove_account_webhook_fields
