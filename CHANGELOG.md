@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.2.2](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.1...v16.2.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* move new relay users off the reserved .invalid domain ([#132](https://github.com/Avunu/cloudflare_email_delivery/issues/132)) ([b380c22](https://github.com/Avunu/cloudflare_email_delivery/commit/b380c22bf376af2b2a7cb2bf3262b0925972debd))
+
 ## [16.2.1](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.0...v16.2.1) (2026-12-15)
 
 
