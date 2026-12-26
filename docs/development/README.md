@@ -3,7 +3,7 @@ title: Develop Cloudflare Email Delivery
 description: Set up the dev shell, run the tests and checks the way CI does, retake the screenshots, and see how CI and releases work for this repository.
 nav_title: Development
 order: 9
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 This page is for people changing the app. [How it works](architecture.md) explains the design behind the code. The managed files, checks and release flow that every Avunu app shares are described once in the frappe-nix [app standards documentation](https://docs.avunu.net/frappe-nix/docs/app-standards/); this page covers what is specific to this repository.
@@ -77,7 +77,7 @@ The demo runs with the guard on, so `demo.py` builds the webhook URL itself, the
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` is managed by frappe-nix and runs the shared gates on every pull request, every push to `main` and once a day. Each gate is a check named `ci / <gate>`:
+`.github/workflows/ci.yml` is managed by frappe-nix and runs the shared gates on every pull request, every push to `develop` or `version-16-hotfix` and once a day. Each gate is a check named `ci / <gate>`:
 
 - `ci / lint`: the pre-commit hooks, run with prek;
 - `ci / typecheck`: the type checks;
@@ -90,7 +90,11 @@ The `Docs` workflow (`.github/workflows/docs.yml`) checks this documentation whe
 
 ## Releases
 
-`release.yml` runs release-please on every push to `main`. It keeps a release pull request open that bumps the version in `package.json` and `cloudflare_email_delivery/__init__.py` and writes `CHANGELOG.md`. Merging it tags the release and moves the `version-16` branch forward, which is the branch the installation instructions point at. `fix:` commits make a patch release and `feat:` commits a minor one; the major version is the Frappe major and never changes.
+`develop` follows Frappe's `develop` (17) and makes no releases. `version-16-hotfix` is the Frappe 16 line, and a merged pull request on either branch is [carried to the other](https://docs.avunu.net/frappe-nix/docs/app-standards/ports/).
+
+Send a change to `develop`, unless it only applies to Frappe 16. Fixes, features and documentation are carried over once they merge; dependency and CI changes are not. A breaking change stays on `develop`. Add the `no-port` label before merging to keep a change on one branch.
+
+`release.yml` runs release-please on every push to `version-16-hotfix`. It keeps a release pull request open that bumps the version in `package.json` and `cloudflare_email_delivery/__init__.py` and writes `CHANGELOG.md`. Merging it tags the release and moves the `version-16` branch forward, which is the branch the installation instructions point at. `fix:` commits make a patch release and `feat:` commits a minor one; the major version is the Frappe major and never changes.
 
 ## Conventions
 
