@@ -12,9 +12,8 @@ For license information, please see license.txt-->
 Send and receive Frappe email through Cloudflare, with no SMTP or IMAP server
 
 [![CI](https://github.com/Avunu/cloudflare_email_delivery/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Avunu/cloudflare_email_delivery/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/Avunu/cloudflare_email_delivery)](https://github.com/Avunu/cloudflare_email_delivery/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](license.txt)
-[![Frappe v16](https://img.shields.io/badge/Frappe-v16-blue)](https://github.com/frappe/frappe/tree/version-16)
+[![Frappe v17](https://img.shields.io/badge/Frappe-v17-blue)](https://github.com/frappe/frappe/tree/develop)
 [![Documentation](https://img.shields.io/badge/docs-docs.avunu.net-blue)](https://docs.avunu.net/cloudflare-email-delivery/)
 
 <picture>
@@ -49,9 +48,9 @@ Full documentation: [docs.avunu.net/cloudflare-email-delivery/docs/](https://doc
 
 ## Compatibility
 
-| Frappe | Branch       |
-| ------ | ------------ |
-| v16    | `version-16` |
+| Frappe | Branch    |
+| ------ | --------- |
+| v17    | `develop` |
 
 <!-- frappe-nix:end compatibility -->
 
@@ -60,7 +59,7 @@ Full documentation: [docs.avunu.net/cloudflare-email-delivery/docs/](https://doc
 ## Installation
 
 ```bash
-bench get-app https://github.com/Avunu/cloudflare_email_delivery --branch version-16
+bench get-app https://github.com/Avunu/cloudflare_email_delivery --branch develop
 bench --site <site> install-app cloudflare_email_delivery
 ```
 
