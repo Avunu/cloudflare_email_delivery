@@ -3,7 +3,7 @@ title: Configuration
 description: Every setting Cloudflare Email Delivery reads, the site config keys it depends on, who may do what, and everything the app adds to a site.
 nav_title: Configuration
 order: 2
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 The app has no settings page of its own. It is configured on two documents you already use, Email Domain and Email Account, plus a few keys of the site config. This page lists them, then lists everything the app adds to your site.
@@ -47,7 +47,7 @@ The standard Email Account fields keep their meaning: **Enable Outgoing** and **
 | Anyone who can open the Email Domain             | Sees the **Webhook URL** and **Webhook Key**, and uses **Copy Webhook URL**.                                                                                           |
 | A System Manager with write access to the domain | Also sees **Copy Webhook Secret** and **Regenerate Webhook Secret**. The server checks both the role and the write permission.                                         |
 | The relay (a guest request)                      | Posts mail to the webhook. It is let in by the signature, not by a login, and the message is then processed as the relay user.                                         |
-| `cloudflare-email-relay@relay.invalid`           | The disabled user the webhook processes mail as. Its only role, **Cloudflare Email Relay**, has no desk access and may read and write only the Communications it owns. |
+| `cloudflare-email-relay@relay.example`           | The disabled user the webhook processes mail as. Its only role, **Cloudflare Email Relay**, has no desk access and may read and write only the Communications it owns. |
 
 ## What the app adds to your site
 

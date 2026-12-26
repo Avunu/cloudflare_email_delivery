@@ -20,7 +20,7 @@ from werkzeug.test import TestResponse
 from cloudflare_email_delivery import api, relay, relay_user
 from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain import CloudflareEmailDomain
 from cloudflare_email_delivery.inbound import RelayInboundMail
-from cloudflare_email_delivery.relay_user import RELAY_USER
+from cloudflare_email_delivery.relay_user import get_relay_user
 from cloudflare_email_delivery.tests import fixtures
 from cloudflare_email_delivery.tests.fixtures import DOMAIN, INBOUND_EMAIL, RELAY_ID, mime
 
@@ -145,9 +145,9 @@ class TestInbound(IntegrationTestCase):
 		self.assertEqual(frappe.get_value("ToDo", comm.reference_name, "description"), "CF inbound new")
 		self.assertFalse(frappe.get_all("Unhandled Email", {"email_account": self.account.name}))
 		# Processed as the least-privilege relay user, never as Administrator.
-		self.assertEqual(comm.owner, RELAY_USER)
-		self.assertEqual(comm.modified_by, RELAY_USER)
-		self.assertEqual(frappe.get_value("ToDo", comm.reference_name, "owner"), RELAY_USER)
+		self.assertEqual(comm.owner, get_relay_user())
+		self.assertEqual(comm.modified_by, get_relay_user())
+		self.assertEqual(frappe.get_value("ToDo", comm.reference_name, "owner"), get_relay_user())
 
 	def test_attachments_are_saved_as_the_relay_user(self):
 		body = mime_with_attachment(subject="CF inbound attached", msg_id=self.msg_id())
@@ -160,9 +160,9 @@ class TestInbound(IntegrationTestCase):
 			["file_name", "owner", "is_private"],
 		)
 		self.assertEqual(attachment.file_name, "notes.txt")
-		self.assertEqual(attachment.owner, RELAY_USER)
+		self.assertEqual(attachment.owner, get_relay_user())
 		self.assertTrue(attachment.is_private)
-		self.assertEqual(comm.owner, RELAY_USER)
+		self.assertEqual(comm.owner, get_relay_user())
 
 	def test_reply_threads(self):
 		first_id = "<thread-root@agrolait.example>"
@@ -386,7 +386,7 @@ class TestInbound(IntegrationTestCase):
 
 	def test_relay_user_missing_is_retried(self):
 		body = mime(subject="CF inbound unmigrated", msg_id=self.msg_id())
-		with patch.object(relay_user, "RELAY_USER", "missing-relay@relay.invalid"):
+		with patch.object(relay_user, "get_relay_user", return_value=None):
 			status, payload = self.post(body)
 		self.assertEqual((status, payload["error"]), (503, "not ready"))
 		self.assertFalse(frappe.get_all("Communication", {"email_account": self.account.name}))

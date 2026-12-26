@@ -3,7 +3,7 @@ title: Install and upgrade
 description: Install Cloudflare Email Delivery on a Frappe v16 bench, see what the install adds to the site, and upgrade or remove it.
 nav_title: Install
 order: 1
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 Cloudflare Email Delivery installs like any Frappe app. It has no build step of its own and no setup wizard: once it is installed, you switch an Email Domain to Cloudflare as [Send mail through Cloudflare](sending.md) describes.
@@ -44,7 +44,7 @@ The full list of fields is in [Configuration](configuration.md#what-the-app-adds
 The install (`after_install`) also creates the user the webhook processes mail as:
 
 - a Role, **Cloudflare Email Relay**, without desk access;
-- a User, `cloudflare-email-relay@relay.invalid`, that is disabled, is a Website User and holds only that role;
+- a User, `cloudflare-email-relay@relay.example`, that is disabled, is a Website User and holds only that role (a site that already had `cloudflare-email-relay@relay.invalid` keeps it);
 - one permission rule on Communication: that role may read and write the Communications it owns.
 
 To add that rule, the app copies Communication's standard permission rules into Custom DocPerm first, as Frappe's own **Role Permissions Manager** does when you add a rule there. From then on, Communication's permissions are the customised set.

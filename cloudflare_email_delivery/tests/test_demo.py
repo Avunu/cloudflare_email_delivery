@@ -8,7 +8,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from cloudflare_email_delivery import demo
-from cloudflare_email_delivery.relay_user import RELAY_USER
+from cloudflare_email_delivery.relay_user import get_relay_user
 
 CTX = {"today": datetime.date(2026, 1, 15), "seed": 1, "company": None, "erpnext_demo": False}
 
@@ -36,7 +36,7 @@ class TestDemo(IntegrationTestCase):
 		self.assertEqual([r.sent_or_received for r in rows], ["Received", "Sent", "Received"])
 		self.assertEqual({r.reference_doctype for r in rows}, {"ToDo"})
 		self.assertEqual(len({r.reference_name for r in rows}), 1)
-		self.assertEqual(rows[-1].owner, RELAY_USER)
+		self.assertEqual(rows[-1].owner, get_relay_user())
 
 	def test_setup_is_idempotent(self):
 		demo.setup(CTX)
