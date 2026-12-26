@@ -3,7 +3,7 @@ title: Receive mail from the relay
 description: Turn on incoming mail for a Cloudflare domain, connect it to the Cloudflare email relay, choose which Email Account takes each address, and rotate the webhook secret.
 nav_title: Receiving
 order: 4
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 An Email Account on a Cloudflare domain has no mailbox for Frappe to poll. Instead, Cloudflare Email Routing hands each message to the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay), a Worker that stores it and posts it to the domain's webhook on the site. The app checks the request and passes the message to Frappe's own inbound processing, the code that handles mail pulled from an IMAP mailbox.
@@ -48,7 +48,7 @@ When a delivery arrives, the app:
 5. skips a message the site already has, recognised by the relay's delivery id or by its `Message-ID`;
 6. creates the Communication, links it to an existing document when the message is a reply and otherwise creates a new **Append To** document, then sends the auto-reply and notifications the account is set up for.
 
-Steps 5 and 6 run as `cloudflare-email-relay@relay.invalid`, a disabled user with one narrow permission, not as Administrator. A message sent from the account's own address that is not a reply is ignored, as Frappe ignores it in a mailbox.
+Steps 5 and 6 run as `cloudflare-email-relay@relay.example`, a disabled user with one narrow permission, not as Administrator. A message sent from the account's own address that is not a reply is ignored, as Frappe ignores it in a mailbox.
 
 The relay learns from the answer whether to keep the message as delivered, park it as rejected, or retry it later. [The webhook contract](webhook.md) lists every answer. When processing fails for any other reason, the app logs it in **Error Log** under "Cloudflare relay inbound", stores the raw message as an **Unhandled Email**, and the relay retries.
 
