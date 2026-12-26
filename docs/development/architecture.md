@@ -3,7 +3,7 @@ title: How it works
 description: "The design behind Cloudflare Email Delivery: the hooks it registers, the outbound and inbound paths, threading, and the relay user."
 nav_title: How it works
 order: 10
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 This page describes the design behind the code, for developers. For commands, tests and CI, see [Develop Cloudflare Email Delivery](README.md).
@@ -75,7 +75,7 @@ In a test run without `frappe.flags.testing_email`, `send` stores the message in
 
 ## The relay user
 
-Frappe's `InboundMail.process` saves attachments and re-saves the new Communication without ignoring permissions, so it cannot run as Guest. Rather than Administrator, the webhook runs it as `cloudflare-email-relay@relay.invalid`:
+Frappe's `InboundMail.process` saves attachments and re-saves the new Communication without ignoring permissions, so it cannot run as Guest. Rather than Administrator, the webhook runs it as `cloudflare-email-relay@relay.example`:
 
 - a disabled Website User, so it can never log in, reset a password or hold an API key;
 - whose only role, `Cloudflare Email Relay`, has no desk access;

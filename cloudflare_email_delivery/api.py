@@ -28,7 +28,7 @@ from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain imp
 	new_token,
 )
 from cloudflare_email_delivery.inbound import RelayInboundMail
-from cloudflare_email_delivery.relay_user import RELAY_USER, RelayUserMissing, acting_as_relay_user
+from cloudflare_email_delivery.relay_user import RELAY_EMAIL, RelayUserMissing, acting_as_relay_user
 
 # Cloudflare Email Routing accepts messages up to 25 MiB; the relay prepends the envelope headers.
 # The site's own request cap (max_file_size) applies first when it is lower.
@@ -189,7 +189,7 @@ def inbound(key: str | None = None):
 			return _deliver(account, body, relay_id)
 	except RelayUserMissing:
 		# Not migrated yet: a 5xx, so the relay keeps the message and retries.
-		frappe.log_error(title="Cloudflare relay inbound", message=f"{RELAY_USER} is missing: run migrate")
+		frappe.log_error(title="Cloudflare relay inbound", message=f"{RELAY_EMAIL} is missing: run migrate")
 		frappe.db.commit()
 		return _respond(503, error="not ready")
 

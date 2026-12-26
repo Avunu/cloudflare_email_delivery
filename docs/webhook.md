@@ -3,7 +3,7 @@ title: The webhook contract
 description: The request the Cloudflare email relay sends to the site, how it is signed, and what each answer tells the relay to do.
 nav_title: Webhook
 order: 6
-updated: 2026-12-11
+updated: 2026-12-26
 ---
 
 This page is for whoever runs the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay) or writes another sender for the webhook. The suite's [inbound contract](https://docs.avunu.net/cloudflare-email/docs/reference/inbound-contract/) is the reference for the wire contract; this page describes how this app implements it.
@@ -70,4 +70,4 @@ Deliveries are idempotent: a retry of a message the site already has answers `20
 
 The endpoint accepts guests, because the relay has no login. The signature is the credential: the size is checked first, and nothing is processed until the key matches a domain and the signature verifies against that domain's secret. The recipient-domain check stops a shared relay from delivering one tenant's mail to another site.
 
-Processing then runs as `cloudflare-email-relay@relay.invalid`, a disabled Website User whose only role, **Cloudflare Email Relay**, may read and write the Communications it owns. Everything else Frappe's inbound processing writes, it writes with its own permission bypass, as it does for mail pulled from a mailbox. The session is handed back to Guest when processing ends.
+Processing then runs as `cloudflare-email-relay@relay.example`, a disabled Website User whose only role, **Cloudflare Email Relay**, may read and write the Communications it owns. Everything else Frappe's inbound processing writes, it writes with its own permission bypass, as it does for mail pulled from a mailbox. The session is handed back to Guest when processing ends.

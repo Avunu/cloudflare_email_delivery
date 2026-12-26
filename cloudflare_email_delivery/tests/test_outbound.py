@@ -95,7 +95,9 @@ class TestOutbound(IntegrationTestCase):
 		)
 		[payload] = self.posted
 		[attachment] = payload["attachments"]
-		self.assertEqual((attachment["filename"], attachment["disposition"]), ("logo.png", "inline"))
+		# Newer versions of Frappe name the file after the content ID.
+		self.assertTrue(attachment["filename"].endswith(".png"))
+		self.assertEqual(attachment["disposition"], "inline")
 		self.assertTrue(attachment["content_id"])
 		self.assertIn(f"cid:{attachment['content_id']}", payload["html"])
 

@@ -65,7 +65,7 @@ class TestDeskApi(IntegrationTestCase):
 		"""Past the System Manager gate, the domain's own write permission still applies:
 		a User Permission that limits this user to another domain denies this one."""
 		make_plain_domain(OTHER_DOMAIN)
-		frappe.get_doc(
+		user = frappe.get_doc(
 			{
 				"doctype": "User",
 				"email": RESTRICTED_USER,
@@ -77,12 +77,12 @@ class TestDeskApi(IntegrationTestCase):
 		frappe.get_doc(
 			{
 				"doctype": "User Permission",
-				"user": RESTRICTED_USER,
+				"user": user.name,
 				"allow": "Email Domain",
 				"for_value": OTHER_DOMAIN,
 			}
 		).insert(ignore_permissions=True)
-		frappe.set_user(RESTRICTED_USER)
+		frappe.set_user(str(user.name))
 		with self.assertRaises(frappe.PermissionError):
 			api.get_webhook_secret(DOMAIN)
 		with self.assertRaises(frappe.PermissionError):
