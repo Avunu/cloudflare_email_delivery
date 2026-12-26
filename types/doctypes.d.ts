@@ -208,8 +208,6 @@ declare global {
 			uidvalidity?: string | null;
 			/** UIDNEXT · Int */
 			uidnext?: number | null;
-			/** no failed attempts · Int */
-			no_failed?: number | null;
 			/** Enable Automatic Linking in Documents · Check */
 			enable_automatic_linking?: 0 | 1;
 			/** Port · Data */
@@ -328,6 +326,8 @@ declare global {
 			uidvalidity?: string | null;
 			/** UIDNEXT · Data */
 			uidnext?: string | null;
+			/** Sync From UID · Int */
+			sync_from_uid?: number | null;
 		}
 
 		/**
