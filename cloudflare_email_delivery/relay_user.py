@@ -29,7 +29,10 @@ import frappe
 from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
 from frappe.permissions import setup_custom_perms
 
-RELAY_USER = "cloudflare-email-relay@relay.invalid"
+RELAY_EMAIL = "cloudflare-email-relay@relay.example"
+# The address of the relay user before this one. Frappe 17 refuses ``.invalid`` for a new user;
+# a site that already has the user keeps it.
+OLD_RELAY_EMAIL = "cloudflare-email-relay@relay.invalid"
 RELAY_ROLE = "Cloudflare Email Relay"
 # The one rule the role adds on top of core's: ``{doctype: rights}``, owner-only.
 OWNER_PERMISSIONS = {"Communication": ("read", "write")}
@@ -37,6 +40,11 @@ OWNER_PERMISSIONS = {"Communication": ("read", "write")}
 
 class RelayUserMissing(Exception):
 	"""The relay user does not exist yet: the site has not been migrated."""
+
+
+def get_relay_user() -> str | None:
+	"""The relay user's ID. It is the address on Frappe 16, a random one for a user made on 17."""
+	return frappe.db.get_value("User", {"email": ("in", (RELAY_EMAIL, OLD_RELAY_EMAIL))})
 
 
 def _ensure_role() -> None:
@@ -49,10 +57,10 @@ def _ensure_role() -> None:
 
 
 def _ensure_user() -> None:
-	if frappe.db.exists("User", RELAY_USER):
-		user = frappe.get_doc("User", RELAY_USER)
+	if relay_user := get_relay_user():
+		user = frappe.get_doc("User", relay_user)
 	else:
-		user = frappe.new_doc("User", email=RELAY_USER, first_name=RELAY_ROLE, send_welcome_email=0)
+		user = frappe.new_doc("User", email=RELAY_EMAIL, first_name=RELAY_ROLE, send_welcome_email=0)
 	user.flags.no_welcome_mail = True
 	user.update(
 		{
@@ -70,9 +78,9 @@ def _ensure_user() -> None:
 	)
 	user.save(ignore_permissions=True)
 	# A document shared with the user widens its access past the role too.
-	frappe.db.delete("DocShare", {"user": RELAY_USER})
+	frappe.db.delete("DocShare", {"user": user.name})
 	# The user may have had other roles cached from before the reset.
-	frappe.clear_cache(user=RELAY_USER)
+	frappe.clear_cache(user=user.name)
 
 
 _PERM_RIGHTS = (
@@ -134,7 +142,8 @@ def remove_relay_user() -> None:
 		for name in frappe.get_all("Custom DocPerm", {"parent": doctype, "role": RELAY_ROLE}, pluck="name"):
 			frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True, force=True)
 		frappe.clear_cache(doctype=doctype)
-	frappe.delete_doc("User", RELAY_USER, ignore_permissions=True, force=True, ignore_missing=True)
+	if relay_user := get_relay_user():
+		frappe.delete_doc("User", relay_user, ignore_permissions=True, force=True)
 	frappe.delete_doc("Role", RELAY_ROLE, ignore_permissions=True, force=True, ignore_missing=True)
 
 
@@ -144,15 +153,16 @@ def acting_as_relay_user() -> Generator[str]:
 
 	``frappe.set_user`` also resets the session id, session data and form dict, so
 	those are restored too: the request ends exactly as it started."""
-	if not frappe.db.exists("User", RELAY_USER):
-		raise RelayUserMissing(RELAY_USER)
+	relay_user = get_relay_user()
+	if not relay_user:
+		raise RelayUserMissing(RELAY_EMAIL)
 	session = frappe.local.session
 	previous = (session.user, session.sid, session.data, frappe.local.form_dict)
 	# Reviewed: the narrow switch this module exists for. The relay user holds only the role above,
 	# and the finally block below restores the caller's session whatever the block does.
-	frappe.set_user(RELAY_USER)  # nosemgrep: frappe-setuser
+	frappe.set_user(relay_user)  # nosemgrep: frappe-setuser
 	try:
-		yield RELAY_USER
+		yield relay_user
 	finally:
 		user, sid, data, form_dict = previous
 		# Reviewed: hands the session back to the caller (Guest, for the webhook).
