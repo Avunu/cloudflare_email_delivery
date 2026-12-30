@@ -3,7 +3,7 @@ title: Install and upgrade
 description: Install Cloudflare Email Delivery on a Frappe v16 bench, see what the install adds to the site, and upgrade or remove it.
 nav_title: Install
 order: 1
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 Cloudflare Email Delivery installs like any Frappe app. It has no build step of its own and no setup wizard: once it is installed, you switch an Email Domain to Cloudflare as [Send mail through Cloudflare](sending.md) describes.
@@ -33,11 +33,11 @@ bench get-app https://github.com/Avunu/cloudflare_email_delivery --branch main
 
 The custom fields and property settings come with the app and are synced into the site on install and on every migrate:
 
-| Document      | What is added                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Email Domain  | A **Cloudflare Email Sending** section with **Send via Cloudflare**, **Cloudflare Account ID** and **Cloudflare API Token**, and a **Cloudflare Email Receiving** section with **Webhook URL**, **Webhook Key**, **Webhook Secret** and **Catch-all Account**. **Incoming Server** and **Outgoing Server** are no longer required when **Send via Cloudflare** is ticked, and the **Outgoing Settings** section is hidden. |
-| Email Account | A hidden, read-only **Cloudflare Enabled** check. On an account whose domain sends via Cloudflare, the password, IMAP and SMTP fields are hidden.                                                                                                                                                                                                                                                                          |
-| Communication | A hidden, read-only **Relay Id** field that records which relay delivery created the Communication.                                                                                                                                                                                                                                                                                                                        |
+| Document      | What is added                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Email Domain  | A **Cloudflare Email Sending** section with **Send via Cloudflare**, **Cloudflare Account ID** and **Cloudflare API Token**, and a **Cloudflare Email Receiving** section with **Receive via Cloudflare**, **Webhook URL**, **Webhook Key**, **Webhook Secret** and **Catch-all Account**. **Outgoing Server** is no longer required when **Send via Cloudflare** is ticked, and **Incoming Server** when **Receive via Cloudflare** is ticked; the fields of each such direction are hidden. |
+| Email Account | Two hidden, read-only checks, **Cloudflare Sending** and **Cloudflare Receiving**, copied from the domain. The fields of each direction that goes through Cloudflare are hidden.                                                                                                                                                                                                                                                                                                              |
+| Communication | A hidden, read-only **Relay Id** field that records which relay delivery created the Communication.                                                                                                                                                                                                                                                                                                                                                                                           |
 
 The full list of fields is in [Configuration](configuration.md#what-the-app-adds-to-your-site).
 
@@ -49,7 +49,7 @@ The install (`after_install`) also creates the user the webhook processes mail a
 
 To add that rule, the app copies Communication's standard permission rules into Custom DocPerm first, as Frappe's own **Role Permissions Manager** does when you add a rule there. From then on, Communication's permissions are the customised set.
 
-The app ships no patches.
+The app's patches run once each, on the first migrate that reaches them. [Upgrade](#upgrade) describes the one that splits sending from receiving.
 
 ## Upgrade
 
@@ -60,6 +60,8 @@ bench --site <SITE_NAME> migrate
 ```
 
 `bench migrate` re-syncs the custom fields and property settings, and its `after_migrate` hook resets the relay user, its role and its permission rule to the shape described above. A role, role profile, module profile, email, API key or document share added to that user by hand does not survive a migrate.
+
+The upgrade that separates **Send via Cloudflare** from **Receive via Cloudflare** ticks **Receive via Cloudflare** on every domain that sent via Cloudflare, so their webhooks keep receiving. The Email Account's **Cloudflare Enabled** check becomes the two checks **Cloudflare Sending** and **Cloudflare Receiving**. Nothing else needs doing.
 
 > [!IMPORTANT]
 > Until a site with the app has been migrated, the relay user may not exist. The webhook then answers every delivery with `503`, and the relay keeps the messages and retries them. Run `bench migrate` after installing the app on a site restored from a backup, too.
