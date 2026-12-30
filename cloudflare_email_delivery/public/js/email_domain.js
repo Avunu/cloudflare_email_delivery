@@ -12,7 +12,7 @@
 const email_domain_events = {
 	/** @param {frappe.ui.form.Form<"Email Domain">} frm */
 	refresh(frm) {
-		if (!frm.doc.send_via_cloudflare || frm.is_new()) {
+		if (!frm.doc.receive_via_cloudflare || frm.is_new()) {
 			return;
 		}
 		const group = __("Cloudflare Webhook");
