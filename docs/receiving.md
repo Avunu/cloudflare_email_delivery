@@ -3,7 +3,7 @@ title: Receive mail from the relay
 description: Turn on incoming mail for a Cloudflare domain, connect it to the Cloudflare email relay, choose which Email Account takes each address, and rotate the webhook secret.
 nav_title: Receiving
 order: 4
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 An Email Account on a Cloudflare domain has no mailbox for Frappe to poll. Instead, Cloudflare Email Routing hands each message to the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay), a Worker that stores it and posts it to the domain's webhook on the site. The app checks the request and passes the message to Frappe's own inbound processing, the code that handles mail pulled from an IMAP mailbox.
@@ -22,7 +22,7 @@ An Email Account on a Cloudflare domain has no mailbox for Frappe to poll. Inste
 The webhook belongs to the Email Domain, not to an address. One URL and one secret serve every address on the domain, and the app hands each message to the Email Account that owns the address it was sent to.
 
 1. On each Email Account that should receive, tick **Enable Incoming**. On the **Incoming** tab, choose **Append To**, the doctype each new message creates, such as ToDo, Issue or Lead. Set the other options you want: **Attachment Limit (MB)**, **Create Contacts from Incoming Emails**, **Notify if unreplied**, and **Enable Auto Reply** with its message.
-2. Open the Email Domain. Its **Cloudflare Email Receiving** section shows the **Webhook URL**, which the domain gets the first time it is saved with **Send via Cloudflare** ticked. If the domain was saved before `host_name` was set, save it again.
+2. Open the Email Domain, tick **Receive via Cloudflare** in its **Cloudflare Email Receiving** section and save. The domain then gets its **Webhook URL**, built from `host_name`. If the domain was saved before `host_name` was set, save it again.
 3. Click **Cloudflare Webhook** > **Copy Webhook URL**. As a System Manager, also click **Cloudflare Webhook** > **Copy Webhook Secret**.
 4. Give both to whoever runs the relay. They become the site's tenant entry: the URL is the tenant's `inboundUrl`, the secret its `secret`. Name the domain whose mail should reach this site in the same entry.
 5. In the zone's **Email Routing** in Cloudflare, route the addresses, or the catch-all, to the relay Worker.
@@ -42,7 +42,7 @@ An address that no account owns goes to the domain's **Catch-all Account**, if y
 When a delivery arrives, the app:
 
 1. refuses it if it is larger than the site's request limit (see `max_file_size` in [Configuration](configuration.md#site-config));
-2. finds the Email Domain by the key in the URL, and refuses the request unless that domain has **Send via Cloudflare** ticked;
+2. finds the Email Domain by the key in the URL, and refuses the request unless that domain has **Receive via Cloudflare** ticked;
 3. checks the signature against the domain's **Webhook Secret**, and refuses a request signed more than 5 minutes before or after the site's clock;
 4. checks that the address the message was routed to is on the domain, and finds the Email Account that takes it, as [Which account gets a message](#which-account-gets-a-message) describes;
 5. skips a message the site already has, recognised by the relay's delivery id or by its `Message-ID`;

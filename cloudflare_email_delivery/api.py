@@ -44,10 +44,10 @@ def _respond(status: int, **values):
 
 
 def _find_domain(key: str | None) -> CloudflareEmailDomain | None:
-	"""The Cloudflare Email Domain behind ``key``, or ``None``."""
+	"""The Email Domain that receives via Cloudflare behind ``key``, or ``None``."""
 	if not key:
 		return None
-	name = frappe.db.get_value("Email Domain", {"cf_webhook_key": key, "send_via_cloudflare": 1}, "name")
+	name = frappe.db.get_value("Email Domain", {"cf_webhook_key": key, "receive_via_cloudflare": 1}, "name")
 	if not name:
 		return None
 	# extend_doctype_class composes the controller at runtime; the cast names our layer.
@@ -213,7 +213,7 @@ def regenerate_webhook_secret(email_domain: str) -> None:
 	"""A new signing secret; the key (hence the URL) is left alone so only the tenant's
 	relay secret needs updating."""
 	domain = _domain_for_desk(email_domain)
-	if not domain.send_via_cloudflare:
+	if not domain.receive_via_cloudflare:
 		frappe.throw(_("{0} does not receive mail via Cloudflare.").format(domain.name))
 	token = new_token()
 	set_encrypted_password("Email Domain", domain.name, token, "cf_webhook_secret")
