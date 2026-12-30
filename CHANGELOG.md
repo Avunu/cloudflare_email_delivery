@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.2.3](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.2...v16.2.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** bump https://github.com/agritheory/test_utils ([1109dff](https://github.com/Avunu/cloudflare_email_delivery/commit/1109dff7fec177104eff1b8c94b268e70f2530ae))
+* **deps:** bump https://github.com/agritheory/test_utils from v1.31.1 to 1.31.2 in the test-utils group ([#138](https://github.com/Avunu/cloudflare_email_delivery/issues/138)) ([1109dff](https://github.com/Avunu/cloudflare_email_delivery/commit/1109dff7fec177104eff1b8c94b268e70f2530ae))
+
 ## [16.2.2](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.1...v16.2.2) (2026-12-26)
 
 
