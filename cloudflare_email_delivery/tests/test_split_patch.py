@@ -31,3 +31,10 @@ class TestSplitCloudflareDirections(IntegrationTestCase):
 		frappe.db.set_value("Email Domain", fixtures.DOMAIN, "receive_via_cloudflare", 0)
 		split_cloudflare_directions.execute()
 		self.assertEqual(frappe.db.get_value("Email Domain", fixtures.DOMAIN, "receive_via_cloudflare"), 0)
+
+	def test_the_receiving_section_stops_depending_on_sending(self):
+		name = "Email Domain-cf_receiving_section"
+		self.assertTrue(frappe.db.exists("Custom Field", name))
+		frappe.db.set_value("Custom Field", name, "depends_on", "eval:doc.send_via_cloudflare")
+		split_cloudflare_directions.execute()
+		self.assertFalse(frappe.db.get_value("Custom Field", name, "depends_on"))

@@ -22,6 +22,13 @@ def execute() -> None:
 	):
 		frappe.delete_doc("Custom Field", name, force=True, ignore_permissions=True)
 
+	# The receiving section used to hang off the sending checkbox. sync_customizations leaves a
+	# key that the JSON no longer has alone, so the old condition is cleared here.
+	for name in frappe.get_all(
+		"Custom Field", {"dt": "Email Domain", "fieldname": "cf_receiving_section"}, pluck="name"
+	):
+		frappe.db.set_value("Custom Field", name, "depends_on", "", update_modified=False)
+
 	for name in frappe.get_all(
 		"Property Setter",
 		{

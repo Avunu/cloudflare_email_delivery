@@ -44,7 +44,6 @@
             "module": "Cloudflare Email Delivery"
         },
         {
-            "depends_on": "",
             "dt": "Email Domain",
             "fieldname": "cf_receiving_section",
             "fieldtype": "Section Break",
