@@ -73,13 +73,13 @@ You need a Cloudflare account on the Workers Paid plan, with the domain onboarde
 
 1. On the **Email Domain**, tick **Send via Cloudflare** and fill in **Cloudflare Account ID** and **Cloudflare API Token**. Saving verifies the token.
 2. On the **Email Account**, link the domain, set the address and tick **Enable Outgoing**. There is no password and no SMTP server to fill in.
-3. To receive, tick **Enable Incoming**, choose **Append To** and save. Then, on the **Email Domain**, copy the **Webhook URL** and, as a System Manager, the **Webhook Secret** from the **Cloudflare Webhook** buttons into the relay's tenant entry, and route the addresses to the relay Worker in the zone's **Email Routing**. Mail goes to the account that owns the address, or to the domain's **Catch-all Account**.
+3. To receive, tick **Enable Incoming** on the account, choose **Append To** and save. On the **Email Domain**, tick **Receive via Cloudflare** and save, then copy the **Webhook URL** and, as a System Manager, the **Webhook Secret** from the **Cloudflare Webhook** buttons into the relay's tenant entry, and route the addresses to the relay Worker in the zone's **Email Routing**. Mail goes to the account that owns the address, or to the domain's **Catch-all Account**.
 
 Every setting is described in [docs/configuration.md](docs/configuration.md); the steps are in [docs/sending.md](docs/sending.md) and [docs/receiving.md](docs/receiving.md).
 
 ## How It Works
 
-- `extend_doctype_class` stacks the app's controllers on **Email Domain** and **Email Account**; each one calls the stock controller for anything that is not on a Cloudflare domain. On a Cloudflare domain, the Email Domain verifies the API token instead of testing SMTP and IMAP connections and generates the webhook key and secret once and builds the webhook URL, and the Email Account clears its server fields and turns the scheduler's IMAP pull into a no-op.
+- `extend_doctype_class` stacks the app's controllers on **Email Domain** and **Email Account**; each one calls the stock controller for anything that is not on a Cloudflare domain. For each direction a domain takes through Cloudflare, the Email Domain skips Frappe's check: for sending it verifies the API token, and for receiving it generates the webhook key and secret once and builds the webhook URL. The Email Account clears the server fields of those directions, and on a domain that receives through Cloudflare its scheduler pull becomes a no-op.
 - The `override_email_send` hook receives each recipient's copy of an Email Queue entry. For an account on a Cloudflare domain it posts the message to the Email Sending API; for any other account it sends through Frappe Mail or SMTP, as core would.
 - `cloudflare_email_delivery.api.inbound` is the webhook: a guest, POST-only endpoint that verifies the relay's HMAC signature, checks the recipient domain, picks the Email Account by recipient address and passes the raw message to `InboundMail`, run as a disabled, least-privilege user. Each status code tells the relay whether to retry; [docs/webhook.md](docs/webhook.md) lists them.
 

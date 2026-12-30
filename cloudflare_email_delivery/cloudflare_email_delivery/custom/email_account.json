@@ -1,14 +1,27 @@
 {
     "custom_fields": [
         {
-            "description": "Set from the Email Domain: outbound goes to the Cloudflare Email Sending API, inbound arrives from the Cloudflare email relay through the domain's webhook.",
+            "description": "Set from the Email Domain: outbound goes to the Cloudflare Email Sending API.",
             "dt": "Email Account",
             "fetch_from": "domain.send_via_cloudflare",
-            "fieldname": "cf_enabled",
+            "fieldname": "cf_send_enabled",
             "fieldtype": "Check",
             "hidden": 1,
             "insert_after": "domain",
-            "label": "Cloudflare Enabled",
+            "label": "Cloudflare Sending",
+            "module": "Cloudflare Email Delivery",
+            "no_copy": 1,
+            "read_only": 1
+        },
+        {
+            "description": "Set from the Email Domain: inbound arrives from the Cloudflare email relay through the domain's webhook.",
+            "dt": "Email Account",
+            "fetch_from": "domain.receive_via_cloudflare",
+            "fieldname": "cf_receive_enabled",
+            "fieldtype": "Check",
+            "hidden": 1,
+            "insert_after": "cf_send_enabled",
+            "label": "Cloudflare Receiving",
             "module": "Cloudflare Email Delivery",
             "no_copy": 1,
             "read_only": 1
@@ -19,29 +32,11 @@
         {
             "doc_type": "Email Account",
             "doctype_or_field": "DocField",
-            "field_name": "mailbox_settings",
-            "module": "Cloudflare Email Delivery",
-            "property": "depends_on",
-            "property_type": "Data",
-            "value": "eval: doc.service != \"Frappe Mail\" && !doc.cf_enabled"
-        },
-        {
-            "doc_type": "Email Account",
-            "doctype_or_field": "DocField",
-            "field_name": "outgoing_mail_settings",
-            "module": "Cloudflare Email Delivery",
-            "property": "depends_on",
-            "property_type": "Data",
-            "value": "eval: doc.service != \"Frappe Mail\" && !doc.cf_enabled"
-        },
-        {
-            "doc_type": "Email Account",
-            "doctype_or_field": "DocField",
             "field_name": "password",
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval: doc.auth_method === \"Basic\" && doc.service != \"Frappe Mail\" && !doc.cf_enabled"
+            "value": "eval: doc.auth_method === \"Basic\" && doc.service != \"Frappe Mail\" && !((doc.cf_send_enabled || !doc.enable_outgoing) && (doc.cf_receive_enabled || !doc.enable_incoming) && (doc.cf_send_enabled || doc.cf_receive_enabled))"
         },
         {
             "doc_type": "Email Account",
@@ -50,7 +45,7 @@
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval: doc.auth_method === \"Basic\" && doc.service != \"Frappe Mail\" && !doc.cf_enabled"
+            "value": "eval: doc.auth_method === \"Basic\" && doc.service != \"Frappe Mail\" && !((doc.cf_send_enabled || !doc.enable_outgoing) && (doc.cf_receive_enabled || !doc.enable_incoming) && (doc.cf_send_enabled || doc.cf_receive_enabled))"
         },
         {
             "doc_type": "Email Account",
@@ -59,7 +54,16 @@
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval: doc.auth_method === \"Basic\" && doc.service != \"Frappe Mail\" && !doc.cf_enabled"
+            "value": "eval: doc.auth_method === \"Basic\" && doc.service != \"Frappe Mail\" && !((doc.cf_send_enabled || !doc.enable_outgoing) && (doc.cf_receive_enabled || !doc.enable_incoming) && (doc.cf_send_enabled || doc.cf_receive_enabled))"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "email_server",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_receive_enabled"
         },
         {
             "doc_type": "Email Account",
@@ -68,7 +72,34 @@
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval:!doc.cf_enabled"
+            "value": "eval:!doc.cf_receive_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "use_ssl",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_receive_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "use_starttls",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval: doc.use_imap && !doc.use_ssl && !doc.cf_receive_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "validate_ssl_certificate",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval: doc.use_ssl && !doc.cf_receive_enabled"
         },
         {
             "doc_type": "Email Account",
@@ -77,7 +108,7 @@
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval:doc.use_imap && !doc.cf_enabled"
+            "value": "eval:doc.use_imap && !doc.cf_receive_enabled"
         },
         {
             "doc_type": "Email Account",
@@ -86,7 +117,70 @@
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval:doc.use_imap && !doc.cf_enabled"
+            "value": "eval:doc.use_imap && !doc.cf_receive_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "initial_sync_count",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:doc.use_imap && !doc.cf_receive_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "incoming_port",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_receive_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "smtp_server",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_send_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "use_tls",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_send_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "smtp_port",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_send_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "use_ssl_for_outgoing",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_send_enabled"
+        },
+        {
+            "doc_type": "Email Account",
+            "doctype_or_field": "DocField",
+            "field_name": "no_smtp_authentication",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.cf_send_enabled"
         }
     ],
     "sync_on_migrate": 1

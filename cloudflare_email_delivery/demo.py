@@ -93,6 +93,7 @@ def _setup_domain(seed: int) -> CloudflareEmailDomain:
 				"doctype": "Email Domain",
 				"domain_name": DOMAIN,
 				"send_via_cloudflare": 1,
+				"receive_via_cloudflare": 1,
 				"cf_account_id": CF_ACCOUNT_ID,
 				"cf_api_token": CF_API_TOKEN,
 				# Seeded instead of secrets.token_urlsafe, so the webhook URL is the same in every shot.
