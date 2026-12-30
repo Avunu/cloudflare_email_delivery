@@ -43,6 +43,7 @@ def ensure_domain():
 				"domain_name": DOMAIN,
 				"email_id": INBOUND_EMAIL,
 				"send_via_cloudflare": 1,
+				"receive_via_cloudflare": 1,
 				"cf_account_id": ACCOUNT_ID,
 				"cf_api_token": API_TOKEN,
 			}
