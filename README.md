@@ -103,7 +103,7 @@ More in [docs/troubleshooting.md](docs/troubleshooting.md).
 
 - Documentation: [docs.avunu.net/cloudflare-email-delivery/](https://docs.avunu.net/cloudflare-email-delivery/)
 - Bug reports and questions: [GitHub issues](https://github.com/Avunu/cloudflare_email_delivery/issues)
-- E-mail: <mail@avu.nu>
+- E-mail: <mail@avunu.net>
 
 <!-- frappe-nix:end support -->
 
