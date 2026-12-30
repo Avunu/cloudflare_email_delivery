@@ -8,7 +8,7 @@ on:
   # workflow_dispatch instead.
   pull_request:
     types: [closed, labeled]
-    branches: [version-16-hotfix]
+    branches: [develop]
   # The checks of a port finished: it merges when they are green, and is labelled
   # port-needs-work when one failed. GitHub reads this trigger from the default branch's file
   # only, which serves the ports to every version. It checks out no pull request's code.

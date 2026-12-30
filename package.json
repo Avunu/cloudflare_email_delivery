@@ -1,5 +1,5 @@
 {
-	"version": "16.2.2",
+	"version": "16.2.1",
 	"private": true,
 	"license": "MIT",
 	"author": "Avunu LLC",
@@ -16,7 +16,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.12",
-		"frappe-types": "^16.8.0",
+		"frappe-types": "^16.9.0",
 		"globals": "^17.15.1",
 		"jiti": "^2.7.0",
 		"oxfmt": "^0.84.0",
@@ -33,7 +33,7 @@
 		"node": ">=24"
 	},
 	"frappe": {
-		"major": "16",
-		"branch": "version-16"
+		"major": "17",
+		"branch": "develop"
 	}
 }

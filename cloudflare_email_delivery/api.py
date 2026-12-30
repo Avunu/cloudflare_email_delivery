@@ -135,8 +135,9 @@ def _deliver(account: CloudflareEmailAccount, body: bytes, relay_id: str | None)
 # Reviewed: a machine-to-machine webhook, so it has to accept guests. The HMAC over timestamp and body
 # is the credential: POST only, size-capped before the body is read, and nothing is processed until
 # the signature verifies (constant-time, ± SIGNATURE_TOLERANCE s replay window) against the account's
-# secret. Processing then runs as the least-privilege relay user, never as Administrator.
-@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
+# secret. Processing then runs as the least-privilege relay user, never as Administrator. Not rate
+# limited: one relay delivers every account's mail, and a refused message would be held up.
+@frappe.whitelist(allow_guest=True, methods=["POST"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def inbound(key: str | None = None):
 	relay_id = frappe.get_request_header(relay.HEADER_ID) or None
 	tenant = frappe.get_request_header(relay.HEADER_TENANT) or None
