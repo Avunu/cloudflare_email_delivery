@@ -288,7 +288,7 @@
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval:doc.use_ssl && !doc.send_via_cloudflare"
+            "value": "eval:doc.use_ssl_for_outgoing && !doc.send_via_cloudflare"
         }
     ],
     "sync_on_migrate": 1
