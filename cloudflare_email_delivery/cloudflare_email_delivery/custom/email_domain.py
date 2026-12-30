@@ -35,8 +35,8 @@ def new_token() -> str:
 
 
 class CloudflareEmailDomain(BaseEmailDomain):
-	"""Registered with ``extend_doctype_class``; a domain that does not send via
-	Cloudflare runs core's checks through ``super()``."""
+	"""Registered with ``extend_doctype_class``. Sending and receiving are separate: a
+	direction the domain does not take through Cloudflare runs core's check through ``super()``."""
 
 	if TYPE_CHECKING:
 		cf_account_id: DF.Data
@@ -45,14 +45,16 @@ class CloudflareEmailDomain(BaseEmailDomain):
 		cf_webhook_key: DF.Data | None
 		cf_webhook_secret: DF.Password | None
 		cf_webhook_url: DF.Data | None
+		receive_via_cloudflare: DF.Check
 		send_via_cloudflare: DF.Check
 
 	def validate(self):
-		"""Core's connection checks (skipped for a Cloudflare domain, see below), then the
+		"""Core's connection checks (skipped for each direction that goes through Cloudflare,
+		see below), then the
 		webhook: one key, secret and URL per domain, whatever number of accounts receive on it."""
 		super().validate()
-		if not self.send_via_cloudflare:
-			# Keep the key and secret, so turning Cloudflare back on does not orphan the relay.
+		if not self.receive_via_cloudflare:
+			# Keep the key and secret, so turning receiving back on does not orphan the relay.
 			self.cf_webhook_url = None
 			return
 		self.ensure_webhook_credentials()
@@ -114,7 +116,7 @@ class CloudflareEmailDomain(BaseEmailDomain):
 
 	def validate_incoming_server_conn(self):
 		"""No IMAP/POP server: inbound mail arrives from the Cloudflare email relay."""
-		if not self.send_via_cloudflare:
+		if not self.receive_via_cloudflare:
 			return super().validate_incoming_server_conn()
 
 	def validate_outgoing_server_conn(self):

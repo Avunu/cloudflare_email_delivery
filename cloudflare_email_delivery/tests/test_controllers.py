@@ -62,7 +62,7 @@ class TestEmailAccount(IntegrationTestCase):
 
 	def test_cloudflare_account_has_no_servers(self):
 		account = get_account(INBOUND_ACCOUNT)
-		self.assertEqual(account.cf_enabled, 1)
+		self.assertEqual((account.cf_send_enabled, account.cf_receive_enabled), (1, 1))
 		self.assertFalse(account.use_imap)
 		self.assertFalse(account.email_server)
 		self.assertFalse(account.smtp_server)
@@ -117,7 +117,7 @@ class TestEmailAccount(IntegrationTestCase):
 
 	def test_other_accounts_use_core(self):
 		account = plain_account()
-		self.assertFalse(account._is_cloudflare_domain())
+		self.assertEqual(account._cloudflare_directions(), (False, False))
 		with (
 			patch.object(EmailAccount, "validate_smtp_conn", return_value="smtp-ok") as validate_smtp,
 			patch.object(EmailAccount, "get_smtp_server", return_value="server") as get_smtp,
@@ -138,6 +138,44 @@ class TestEmailAccount(IntegrationTestCase):
 		get_inbound.assert_called_once_with()
 		get_incoming.assert_called_once_with(True, "ALL")
 		validate.assert_called_once_with()
+
+	def test_each_direction_follows_the_domain(self):
+		account = get_account(OUTBOUND_ACCOUNT)
+		self.assertEqual(account._cloudflare_directions(), (True, True))
+		frappe.db.set_value("Email Domain", DOMAIN, "receive_via_cloudflare", 0)
+		self.assertEqual(account._cloudflare_directions(), (True, False))
+		frappe.db.set_value("Email Domain", DOMAIN, "send_via_cloudflare", 0)
+		self.assertEqual(account._cloudflare_directions(), (False, False))
+
+	def test_a_receive_only_domain_sends_through_smtp_and_never_polls(self):
+		frappe.db.set_value("Email Domain", DOMAIN, "send_via_cloudflare", 0)
+		account = get_account(INBOUND_ACCOUNT)
+		with (
+			patch.object(EmailAccount, "get_smtp_server", return_value="smtp") as get_smtp,
+			patch.object(EmailAccount, "get_inbound_mails") as get_inbound,
+		):
+			self.assertEqual(account.get_smtp_server(), "smtp")
+			self.assertEqual(account.get_inbound_mails(), [])
+		get_smtp.assert_called_once_with()
+		get_inbound.assert_not_called()
+
+	def test_a_send_only_domain_polls_imap_and_sends_through_the_api(self):
+		frappe.db.set_value("Email Domain", DOMAIN, "receive_via_cloudflare", 0)
+		account = get_account(OUTBOUND_ACCOUNT)
+		with (
+			patch.object(EmailAccount, "get_inbound_mails", return_value=["mail"]) as get_inbound,
+			patch.object(EmailAccount, "get_smtp_server") as get_smtp,
+		):
+			self.assertEqual(account.get_inbound_mails(), ["mail"])
+			self.assertIsNone(account.get_smtp_server())
+		get_inbound.assert_called_once_with()
+		get_smtp.assert_not_called()
+
+	def test_validate_records_each_direction_and_restores_the_enable_flags(self):
+		account = get_account(INBOUND_ACCOUNT)
+		account.validate()
+		self.assertEqual((account.cf_send_enabled, account.cf_receive_enabled), (1, 1))
+		self.assertTrue(account.enable_incoming)
 
 
 class TestEmailDomain(IntegrationTestCase):
@@ -177,7 +215,7 @@ class TestEmailDomain(IntegrationTestCase):
 	def test_other_domains_have_no_webhook_url(self):
 		domain = get_domain()
 		key = domain.cf_webhook_key
-		domain.send_via_cloudflare = 0
+		domain.receive_via_cloudflare = 0
 		with patch.object(EmailDomain, "validate"):
 			domain.validate()
 		self.assertIsNone(domain.cf_webhook_url)
@@ -266,6 +304,7 @@ class TestEmailDomain(IntegrationTestCase):
 	def test_other_domains_use_core(self):
 		domain = get_domain()
 		domain.send_via_cloudflare = 0
+		domain.receive_via_cloudflare = 0
 		with (
 			patch.object(EmailDomain, "validate_incoming_server_conn", return_value="in") as incoming,
 			patch.object(EmailDomain, "validate_outgoing_server_conn", return_value="out") as outgoing,
@@ -274,6 +313,27 @@ class TestEmailDomain(IntegrationTestCase):
 			self.assertEqual(domain.validate_outgoing_server_conn(), "out")
 		incoming.assert_called_once_with()
 		outgoing.assert_called_once_with()
+
+	def test_a_domain_that_only_sends_has_no_webhook_but_checks_imap(self):
+		domain = get_domain()
+		domain.receive_via_cloudflare = 0
+		with patch.object(EmailDomain, "validate"):
+			domain.validate()
+		self.assertIsNone(domain.cf_webhook_url)
+		with patch.object(EmailDomain, "validate_incoming_server_conn", return_value="in") as incoming:
+			self.assertEqual(domain.validate_incoming_server_conn(), "in")
+		incoming.assert_called_once_with()
+
+	def test_a_domain_that_only_receives_checks_smtp_and_not_the_token(self):
+		domain = get_domain()
+		domain.send_via_cloudflare = 0
+		with (
+			patch.object(EmailDomain, "validate_outgoing_server_conn", return_value="out") as outgoing,
+			patch.object(cloudflare_api, "verify_token") as verify,
+		):
+			self.assertEqual(domain.validate_outgoing_server_conn(), "out")
+		outgoing.assert_called_once_with()
+		verify.assert_not_called()
 
 	def test_cloudflare_settings(self):
 		account = get_account(OUTBOUND_ACCOUNT)

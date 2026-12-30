@@ -273,10 +273,11 @@ class TestInbound(IntegrationTestCase):
 			self.assertEqual(status, 401, key)
 			self.assertEqual(payload, UNAUTHORIZED)
 
-	def test_a_domain_that_does_not_send_via_cloudflare_has_no_webhook(self):
-		# The key stays on the record, but the domain is no longer ours.
-		self.domain.db_set("send_via_cloudflare", 0, update_modified=False)
-		self.addCleanup(self.domain.db_set, "send_via_cloudflare", 1, update_modified=False)
+	def test_a_domain_that_does_not_receive_via_cloudflare_refuses_the_webhook(self):
+		# The key stays on the record, but the domain no longer receives through Cloudflare.
+		# Sending is a separate setting: it does not matter here.
+		self.domain.db_set("receive_via_cloudflare", 0, update_modified=False)
+		self.addCleanup(self.domain.db_set, "receive_via_cloudflare", 1, update_modified=False)
 		status, payload = self.post(mime(subject="CF inbound off", msg_id=self.msg_id()))
 		self.assertEqual((status, payload), (401, UNAUTHORIZED))
 

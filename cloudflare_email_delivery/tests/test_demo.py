@@ -18,6 +18,7 @@ class TestDemo(IntegrationTestCase):
 		host_name = frappe.local.conf.get("host_name")
 		demo.setup(CTX)
 		self.assertEqual(frappe.db.get_value("Email Domain", demo.DOMAIN, "send_via_cloudflare"), 1)
+		self.assertEqual(frappe.db.get_value("Email Domain", demo.DOMAIN, "receive_via_cloudflare"), 1)
 		url = frappe.db.get_value("Email Domain", demo.DOMAIN, "cf_webhook_url")
 		assert isinstance(url, str)
 		self.assertTrue(
