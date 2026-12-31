@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.3.0](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.3...v16.3.0) (2026-12-31)
+
+
+### Features
+
+* split Cloudflare sending and receiving on Email Domain ([#150](https://github.com/Avunu/cloudflare_email_delivery/issues/150)) ([368ad02](https://github.com/Avunu/cloudflare_email_delivery/commit/368ad02cd86e1b27beb97e01ab43837f344a9bd4))
+* split Cloudflare sending and receiving on Email Domain ([#151](https://github.com/Avunu/cloudflare_email_delivery/issues/151)) ([368ad02](https://github.com/Avunu/cloudflare_email_delivery/commit/368ad02cd86e1b27beb97e01ab43837f344a9bd4))
+
+
+### Bug Fixes
+
+* **deps:** bump Avunu/site-docs/.github/workflows/check-docs.yml ([5ea4284](https://github.com/Avunu/cloudflare_email_delivery/commit/5ea4284467d17cb2f91e29e01897d5ea5869f086))
+* **deps:** bump Avunu/site-docs/.github/workflows/check-docs.yml from 0.4.2 to 0.8.0 in the actions group ([#155](https://github.com/Avunu/cloudflare_email_delivery/issues/155)) ([5ea4284](https://github.com/Avunu/cloudflare_email_delivery/commit/5ea4284467d17cb2f91e29e01897d5ea5869f086))
+
 ## [16.2.3](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.2...v16.2.3) (2026-12-30)
 
 
