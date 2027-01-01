@@ -13,7 +13,7 @@ from frappe.email.doctype.email_domain.email_domain import EmailDomain
 from frappe.tests import IntegrationTestCase
 
 from cloudflare_email_delivery import cloudflare_api
-from cloudflare_email_delivery.cloudflare_api import CloudflareEmailError
+from cloudflare_email_delivery.cloudflare_api import CloudflareEmailError, RelaySendingSession
 from cloudflare_email_delivery.cloudflare_email_delivery.custom import email_domain
 from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_account import CloudflareEmailAccount
 from cloudflare_email_delivery.cloudflare_email_delivery.custom.email_domain import (
@@ -29,6 +29,8 @@ from cloudflare_email_delivery.tests.fixtures import (
 	INBOUND_ACCOUNT,
 	OUTBOUND_ACCOUNT,
 )
+
+RELAY_URL = "https://email-relay.example.workers.dev/send/cf-test"
 
 
 def get_account(name: str) -> CloudflareEmailAccount:
@@ -353,6 +355,76 @@ class TestEmailDomain(IntegrationTestCase):
 			self.assertRaises(frappe.ValidationError),
 		):
 			email_domain.get_cloudflare_settings(account)
+
+	# -- through the relay -----------------------------------------------------
+
+	def relay_domain(self) -> CloudflareEmailDomain:
+		"""The fixture domain, unsaved, sending through the relay without an API token."""
+		domain = get_domain()
+		domain.cf_relay_url = f" {RELAY_URL}/ "
+		domain.cf_account_id = ""
+		return domain
+
+	def test_relay_is_verified_with_the_webhook_secret(self):
+		domain = self.relay_domain()
+		with (
+			patch.object(cloudflare_api, "verify_relay", return_value={}) as verify,
+			patch.object(cloudflare_api, "verify_token") as verify_token,
+		):
+			domain.save(ignore_permissions=True)
+			# core's validate() runs this on every save, except under test
+			domain.validate_outgoing_server_conn()
+		self.assertEqual(domain.cf_relay_url, RELAY_URL)
+		verify.assert_called_with(RELAY_URL, domain.get_password("cf_webhook_secret"))
+		verify_token.assert_not_called()
+
+	def test_relay_refusal_and_bad_url(self):
+		domain = self.relay_domain()
+		error = CloudflareEmailError("HTTP 401")
+		with (
+			patch.object(cloudflare_api, "verify_relay", side_effect=error),
+			self.assertRaisesRegex(frappe.ValidationError, "Email relay validation failed: HTTP 401"),
+		):
+			domain.validate_outgoing_server_conn()
+		domain.cf_relay_url = "https://relay.example.com"
+		with self.assertRaisesRegex(frappe.ValidationError, "must look like"):
+			domain.validate()
+
+	def test_a_new_secret_is_generated_before_the_relay_can_know_it(self):
+		domain = self.relay_domain()
+		domain.receive_via_cloudflare = 0
+		domain.cf_webhook_key = None
+		with (
+			patch.object(CloudflareEmailDomain, "get_password", return_value=None),
+			patch.object(EmailDomain, "validate", lambda doc: doc.validate_outgoing_server_conn()),
+			patch.object(cloudflare_api, "verify_relay") as verify,
+		):
+			domain.validate()
+		verify.assert_not_called()
+		self.assertEqual(len(domain.cf_webhook_secret or ""), 43)
+		self.assertIsNone(domain.cf_webhook_url)
+
+	def test_relay_settings(self):
+		account = get_account(OUTBOUND_ACCOUNT)
+		domain = self.relay_domain()
+		domain.set_relay_url()
+		secret = domain.get_password("cf_webhook_secret")
+		with patch.object(frappe, "get_cached_doc", return_value=domain):
+			settings = email_domain.get_cloudflare_settings(account)
+			assert settings is not None
+			self.assertEqual(settings, {"relay_url": RELAY_URL, "secret": secret})
+			with (
+				patch.object(CloudflareEmailDomain, "get_password", return_value=None),
+				self.assertRaises(frappe.ValidationError),
+			):
+				email_domain.get_cloudflare_settings(account)
+		self.addCleanup(frappe.local.flags.pop, "cloudflare_sending_sessions", None)
+		frappe.local.flags.pop("cloudflare_sending_sessions", None)
+		session = email_domain.get_sending_session(settings)
+		self.assertIsInstance(session, RelaySendingSession)
+		self.assertIs(email_domain.get_sending_session(settings), session)
+		direct = email_domain.get_sending_session({"account_id": ACCOUNT_ID, "api_token": API_TOKEN})
+		self.assertNotIsInstance(direct, RelaySendingSession)
 
 
 class TestSendFallback(IntegrationTestCase):

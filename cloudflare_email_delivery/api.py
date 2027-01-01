@@ -213,8 +213,8 @@ def regenerate_webhook_secret(email_domain: str) -> None:
 	"""A new signing secret; the key (hence the URL) is left alone so only the tenant's
 	relay secret needs updating."""
 	domain = _domain_for_desk(email_domain)
-	if not domain.receive_via_cloudflare:
-		frappe.throw(_("{0} does not receive mail via Cloudflare.").format(domain.name))
+	if not (domain.receive_via_cloudflare or domain.sends_via_relay()):
+		frappe.throw(_("{0} does not use the Cloudflare email relay.").format(domain.name))
 	token = new_token()
 	set_encrypted_password("Email Domain", domain.name, token, "cf_webhook_secret")
 	# The same placeholder core writes for a stored password.

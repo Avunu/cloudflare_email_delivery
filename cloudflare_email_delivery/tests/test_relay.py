@@ -18,6 +18,13 @@ class TestSignature(unittest.TestCase):
 		self.assertEqual(relay.sign("key", 1700000000, b"hello"), VECTOR)
 		self.assertEqual(relay.sign("key", "1700000000", "hello"), VECTOR)
 
+	def test_send_vector(self):
+		# Pinned by the relay's and the Odoo module's tests too.
+		self.assertEqual(
+			relay.sign_send("key", 1700000000, "0123456789abcdef", b"hello"),
+			"v1=5857988a9e1ecc94b4afe14f9486faaf347e04c229f3dca64c0003f40954779a",
+		)
+
 	def test_verify_round_trip(self):
 		now = 1700000000
 		signature = relay.sign(SECRET, now, BODY)
