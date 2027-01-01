@@ -2,7 +2,8 @@
 # For license information, please see license.txt
 """Email Domain: the Cloudflare account behind a domain, the webhook the Cloudflare email
 relay delivers its mail to, and the ``override_email_send`` hook that routes an Email Queue
-entry through the Cloudflare Email Sending API."""
+entry through Cloudflare Email Sending: by way of the relay, signed with the webhook's own
+secret, or by calling the API with a token."""
 
 import email
 import email.policy
@@ -20,7 +21,11 @@ from frappe.types import DF
 from frappe.utils import get_url
 
 from cloudflare_email_delivery import cloudflare_api
-from cloudflare_email_delivery.cloudflare_api import CloudflareEmailError, CloudflareSendingSession
+from cloudflare_email_delivery.cloudflare_api import (
+	CloudflareEmailError,
+	CloudflareSendingSession,
+	RelaySendingSession,
+)
 
 # Hosts on which a plain-http site URL is accepted for the webhook URL: the local
 # `wrangler dev` + bench loop has no TLS. Anything else must be https, because the
@@ -42,6 +47,7 @@ class CloudflareEmailDomain(BaseEmailDomain):
 		cf_account_id: DF.Data
 		cf_api_token: DF.Password
 		cf_catch_all_account: DF.Link | None
+		cf_relay_url: DF.Data | None
 		cf_webhook_key: DF.Data | None
 		cf_webhook_secret: DF.Password | None
 		cf_webhook_url: DF.Data | None
@@ -52,7 +58,10 @@ class CloudflareEmailDomain(BaseEmailDomain):
 		"""Core's connection checks (skipped for each direction that goes through Cloudflare,
 		see below), then the
 		webhook: one key, secret and URL per domain, whatever number of accounts receive on it."""
+		self.set_relay_url()
 		super().validate()
+		if self.sends_via_relay():
+			self.ensure_webhook_credentials()
 		if not self.receive_via_cloudflare:
 			# Keep the key and secret, so turning receiving back on does not orphan the relay.
 			self.cf_webhook_url = None
@@ -61,6 +70,18 @@ class CloudflareEmailDomain(BaseEmailDomain):
 		self.validate_webhook_key_unique()
 		self.validate_catch_all_account()
 		self.set_webhook_url()
+
+	def sends_via_relay(self) -> bool:
+		"""Whether outgoing mail goes through the relay rather than straight to the API."""
+		return bool(self.send_via_cloudflare and self.cf_relay_url)
+
+	def set_relay_url(self):
+		if not self.sends_via_relay():
+			return
+		try:
+			self.cf_relay_url = cloudflare_api.check_relay_url(self.cf_relay_url)
+		except CloudflareEmailError as error:
+			frappe.throw(str(error), title=_("Relay Send URL"))
 
 	def ensure_webhook_credentials(self):
 		"""Generate the key and secret once. Never rotate here: the relay was deployed
@@ -120,9 +141,11 @@ class CloudflareEmailDomain(BaseEmailDomain):
 			return super().validate_incoming_server_conn()
 
 	def validate_outgoing_server_conn(self):
-		"""Verify the Cloudflare API token instead of attempting an SMTP connection."""
+		"""Verify the relay or the Cloudflare API token instead of attempting an SMTP connection."""
 		if not self.send_via_cloudflare:
 			return super().validate_outgoing_server_conn()
+		if self.sends_via_relay():
+			return self.validate_relay_conn()
 
 		api_token = self.get_password("cf_api_token", raise_exception=False)
 		if not self.cf_account_id or not api_token:
@@ -137,6 +160,26 @@ class CloudflareEmailDomain(BaseEmailDomain):
 				title=_("Outgoing email account not correct"),
 			)
 
+	def validate_relay_conn(self):
+		"""Ask the relay whether it knows this domain's secret. A domain that has no secret yet
+		gets one on this save, which the relay cannot know: say so instead of refusing."""
+		secret = self.get_password("cf_webhook_secret", raise_exception=False)
+		if not secret:
+			frappe.msgprint(
+				_(
+					"A webhook secret was generated. Give it to the relay as this tenant's secret, then save again to check the connection."
+				),
+				indicator="orange",
+			)
+			return
+		try:
+			cloudflare_api.verify_relay(self.cf_relay_url, secret)
+		except CloudflareEmailError as error:
+			frappe.throw(
+				_("Email relay validation failed: {0}").format(str(error)),
+				title=_("Outgoing email account not correct"),
+			)
+
 
 # Unpickling shim: Email Domain documents cached in Redis before the switch to
 # ``extend_doctype_class`` were pickled by reference to this module's ``EmailDomain``.
@@ -145,13 +188,23 @@ EmailDomain = CloudflareEmailDomain
 
 
 def get_cloudflare_settings(email_account) -> dict | None:
-	"""``{"account_id", "api_token"}`` when the account's domain sends via Cloudflare,
-	else ``None``. Never raises for an account that simply is not ours."""
+	"""``{"relay_url", "secret"}`` when the account's domain sends through the relay,
+	``{"account_id", "api_token"}`` when it calls the Cloudflare API itself, else
+	``None``. Never raises for an account that simply is not ours."""
 	if email_account is None or not email_account.domain:
 		return None
 	domain = cast(CloudflareEmailDomain, frappe.get_cached_doc("Email Domain", email_account.domain))
 	if not domain.send_via_cloudflare:
 		return None
+	if domain.sends_via_relay():
+		secret = domain.get_password("cf_webhook_secret", raise_exception=False)
+		if not secret:
+			frappe.throw(
+				_("Email Domain {0} has no webhook secret to send with. Save it to generate one.").format(
+					domain.name
+				)
+			)
+		return {"relay_url": domain.cf_relay_url, "secret": secret}
 	account_id = domain.cf_account_id
 	api_token = domain.get_password("cf_api_token", raise_exception=False)
 	if not account_id or not api_token:
@@ -164,13 +217,17 @@ def get_cloudflare_settings(email_account) -> dict | None:
 
 
 def get_sending_session(settings: dict) -> CloudflareSendingSession:
-	"""One session per account per request/job, so a batch shares a connection pool
-	and a fatal error (401/403) fails the rest of the batch fast."""
+	"""One session per relay URL or Cloudflare account per request/job, so a batch shares a
+	connection pool and a fatal error (401/403) fails the rest of the batch fast."""
 	sessions = frappe.local.flags.setdefault("cloudflare_sending_sessions", {})
-	session = sessions.get(settings["account_id"])
+	key = settings.get("relay_url") or settings["account_id"]
+	session = sessions.get(key)
 	if session is None:
-		session = CloudflareSendingSession(settings["account_id"], settings["api_token"])
-		sessions[settings["account_id"]] = session
+		if settings.get("relay_url"):
+			session = RelaySendingSession(settings["relay_url"], settings["secret"])
+		else:
+			session = CloudflareSendingSession(settings["account_id"], settings["api_token"])
+		sessions[key] = session
 	return session
 
 
