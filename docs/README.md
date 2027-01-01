@@ -6,7 +6,7 @@ order: 0
 updated: 2026-12-11
 ---
 
-Running email for a Frappe or ERPNext site usually means SMTP credentials for sending, an IMAP mailbox the scheduler polls for receiving, and a mail provider in between. Cloudflare Email Delivery replaces both for sites whose domains are on Cloudflare. Outgoing mail goes straight from Frappe to the Cloudflare Email Sending API. Incoming mail is pushed to the site by the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay), a Cloudflare Worker, over a signed HTTPS webhook, and Frappe processes it the way it processes mail it pulls from a mailbox: **Append To**, auto-replies, attachments, notifications and reply threading work as before.
+Running email for a Frappe or ERPNext site usually means SMTP credentials for sending, an IMAP mailbox the scheduler polls for receiving, and a mail provider in between. Cloudflare Email Delivery replaces both for sites whose domains are on Cloudflare. Outgoing mail goes to Cloudflare Email Sending over HTTPS, either through the relay Worker described next or straight from Frappe with an API token. Incoming mail is pushed to the site by the [Cloudflare email relay](https://github.com/Avunu/email-relay-worker), a Cloudflare Worker, over a signed HTTPS webhook, and Frappe processes it the way it processes mail it pulls from a mailbox: **Append To**, auto-replies, attachments, notifications and reply threading work as before.
 
 It is for administrators of Frappe sites who already manage their domains on Cloudflare and want one place for mail. It runs on Frappe v16 and is free software under the [MIT licence](../license.txt).
 
@@ -14,7 +14,7 @@ It is for administrators of Frappe sites who already manage their domains on Clo
 
 ### Sending without SMTP
 
-An Email Domain with **Send via Cloudflare** holds a Cloudflare account ID and API token instead of SMTP settings, and saving it checks the token. Every Email Account on that domain then sends through the Cloudflare API, with attachments, inline images and the threading headers. See [Send mail through Cloudflare](sending.md).
+An Email Domain with **Send via Cloudflare** holds the email relay's address, or a Cloudflare account ID and API token, instead of SMTP settings, and saving it checks the connection. Every Email Account on that domain then sends through Cloudflare, with attachments, inline images and the threading headers. See [Send mail through Cloudflare](sending.md).
 
 ![An Email Domain set to Send via Cloudflare, with the Cloudflare account ID and API token in place of SMTP settings](screenshots/sending-domain-light.webp)
 
@@ -48,8 +48,8 @@ The webhook answers each delivery with a status code that tells the relay whethe
 
 - A bench with Frappe v16. The app declares `frappe >=16.0.0,<17.0.0` and Python 3.14 or newer. It needs no other Frappe app.
 - A Cloudflare account on the Workers Paid plan, with the domain onboarded for Email Sending and Email Routing enabled on its zone.
-- A Cloudflare API token with the _Email Sending: Edit_ permission, account-owned or personal.
-- For incoming mail: the site reachable over HTTPS with `host_name` set in its site config, and a deployment of the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay) with a tenant entry for the site.
+- To send without the relay: a Cloudflare API token with the _Email Sending: Edit_ permission, account-owned or personal.
+- For incoming mail: the site reachable over HTTPS with `host_name` set in its site config, and a deployment of the [Cloudflare email relay](https://github.com/Avunu/email-relay-worker) with a tenant entry for the site.
 
 > [!NOTE]
 > These pages describe the code in the repository. Where a statement depends on Frappe's own behaviour, the page says so; it was checked against Frappe 16.52.
