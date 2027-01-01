@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.4.0](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.3.0...v16.4.0) (2027-01-01)
+
+
+### Features
+
+* send through the email relay with the webhook secret ([#157](https://github.com/Avunu/cloudflare_email_delivery/issues/157)) ([a2f24c8](https://github.com/Avunu/cloudflare_email_delivery/commit/a2f24c87557f66ce6d5b6992d2d0c7b6c8b3f55c))
+* send through the email relay with the webhook secret ([#162](https://github.com/Avunu/cloudflare_email_delivery/issues/162)) ([a2f24c8](https://github.com/Avunu/cloudflare_email_delivery/commit/a2f24c87557f66ce6d5b6992d2d0c7b6c8b3f55c))
+
+
+### Bug Fixes
+
+* **patches:** sync the new fields before splitting the directions ([#160](https://github.com/Avunu/cloudflare_email_delivery/issues/160)) ([7c2b4b0](https://github.com/Avunu/cloudflare_email_delivery/commit/7c2b4b0815d438607886d06c0dd099b36d3ba73f))
+* **patches:** sync the new fields before splitting the directions ([#161](https://github.com/Avunu/cloudflare_email_delivery/issues/161)) ([7c2b4b0](https://github.com/Avunu/cloudflare_email_delivery/commit/7c2b4b0815d438607886d06c0dd099b36d3ba73f))
+
 ## [16.3.0](https://github.com/Avunu/cloudflare_email_delivery/compare/v16.2.3...v16.3.0) (2026-12-31)
 
 
