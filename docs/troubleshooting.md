@@ -20,7 +20,7 @@ updated: 2026-12-11
 ### Saving an Email Domain
 
 **"Cloudflare Account ID and API Token are required when Send via Cloudflare is enabled."**
-Fill in both fields, or untick **Send via Cloudflare**.
+Fill in both fields, fill in **Relay Send URL** instead, or untick **Send via Cloudflare**.
 
 **"Cloudflare API token validation failed: …"** (titled "Outgoing email account not correct")
 Cloudflare did not confirm the token. The text after the colon says why:
@@ -31,6 +31,20 @@ Cloudflare did not confirm the token. The text after the colon says why:
 | "The API token is not active (status: …)."                      | The token exists but is disabled or expired. Re-enable it in Cloudflare or create a new one.                                                                                        |
 | "Token verification failed: …"                                  | Cloudflare answered with another error, named after the colon. Try again; check Cloudflare's status.                                                                                |
 | "Could not reach Cloudflare: …"                                 | The server could not connect to `api.cloudflare.com`. Check the server's outbound network and proxy.                                                                                |
+
+**"The relay send URL must look like https://<relay host>/send/<tenant> …"**
+Check **Relay Send URL**: the relay's `https` address, then `/send/` and the tenant's name in lower case, with nothing after it.
+
+**"Email relay validation failed: …"** (titled "Outgoing email account not correct")
+
+| It continues with                    | Cause and fix                                                                                                                                                                                                                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "… HTTP 401 (E_UNAUTHORIZED …)"      | The relay does not know the tenant, holds another secret, or the clocks differ by more than 5 minutes. Use **Copy Webhook Secret** and have it set as the tenant's `secret`. Right after **Regenerate Webhook Secret**, this is expected until the relay is updated. |
+| "… HTTP 403 (E_SENDING_DISABLED …)"  | The relay only receives: its Worker has no `send_email` binding.                                                                                                                                                                                                     |
+| "… HTTP 403 (E_TENANT_DISABLED …)"   | The tenant is disabled on the relay.                                                                                                                                                                                                                                 |
+| "… HTTP 404"                         | The address is not a relay's, or the relay is older than this feature.                                                                                                                                                                                               |
+| "… HTTP 302"                         | A login page, such as Cloudflare Access, sits in front of the relay. Exempt `/send/*` from it.                                                                                                                                                                       |
+| "Could not reach the email relay: …" | The server could not connect to the relay. Check the address and the server's outbound network.                                                                                                                                                                      |
 
 ### Webhook settings on the Email Domain
 
@@ -55,6 +69,8 @@ When a message fails, open the Email Queue entry. Its **Error** holds the traceb
 | "Cloudflare Account ID and API Token must be configured on Email Domain …."                  | The domain has **Send via Cloudflare** ticked but lost one of the two values. Fill them in on the Email Domain.                                                                                                                                               |
 | "Cloudflare refused the message: HTTP 401 …" or "HTTP 403 …"                                 | The token is wrong, revoked, or lacks _Email Sending: Edit_ for this account. Fix the token on the Email Domain. The rest of the batch then fails with "Not retried: an earlier send in this batch failed with …"; the scheduler retries those entries later. |
 | "Cloudflare refused the message: HTTP 400 …" or another 4xx                                  | Cloudflare refused this message and does not accept it on a retry. Its own error code and text follow in brackets; look them up in Cloudflare's Email Sending documentation.                                                                                  |
+| "The email relay refused the message: HTTP 422 (E_SENDER_NOT_ALLOWED …)"                     | The sender is not on one of the tenant's domains on the relay. Add the domain to the tenant, or correct the sender.                                                                                                                                           |
+| "The email relay refused the message: HTTP …" with another code                              | 401 and 403: as under [Saving an Email Domain](#saving-an-email-domain); the rest of the batch fails with it. Any other `E_…` code is Cloudflare's: look it up in its Email Sending documentation.                                                            |
 | "Giving up after 3 attempts: …"                                                              | Cloudflare kept answering with a rate limit or a server error, or could not be reached. Frappe retries the entry later; if it persists, check Cloudflare's status and your sending volume.                                                                    |
 | "Cloudflare answered HTTP 200 … without success: true"                                       | Cloudflare's answer was not a success. Retry; if it persists, report it with the full error.                                                                                                                                                                  |
 | "No recipient could be reached (permanently bounced: …; suppressed: …)."                     | Cloudflare knows the address bounces, or has it on the account's suppression list. Correct the address, or remove it from the suppression list in Cloudflare.                                                                                                 |
@@ -80,4 +96,4 @@ Mail that does not arrive is best traced from the relay first: it records every 
 | The relay shows `200` but nothing appears                              | `remote_ref` is `null`: the message was sent from the account's own address and is not a reply, so it was ignored on purpose.                                                                                                                                                                                                                                        |
 | A reply created a new document                                         | The reply carried no id the site knows. See [Reply threading](threading.md#when-a-reply-does-not-thread).                                                                                                                                                                                                                                                            |
 
-**"… does not receive mail via Cloudflare."** when you click **Regenerate Webhook Secret**: the domain no longer has **Receive via Cloudflare** ticked. Reload the form; the button is only meant for Cloudflare domains.
+**"… does not use the Cloudflare email relay."** when you click **Regenerate Webhook Secret**: the domain neither has **Receive via Cloudflare** ticked nor sends through the relay any more. Reload the form; the button is only meant for Cloudflare domains.

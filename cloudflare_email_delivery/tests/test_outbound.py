@@ -4,12 +4,14 @@
 account yields one API call per recipient with the threading headers, and other
 accounts fall back to what core would have used."""
 
+from typing import cast
 from unittest.mock import patch
 
 import frappe
+from frappe.email.doctype.email_queue.email_queue import EmailQueue
 from frappe.tests import IntegrationTestCase
 
-from cloudflare_email_delivery.cloudflare_api import CloudflareSendingSession
+from cloudflare_email_delivery.cloudflare_api import CloudflareEmailError, CloudflareSendingSession
 from cloudflare_email_delivery.cloudflare_email_delivery.custom import email_domain
 from cloudflare_email_delivery.tests import fixtures
 from cloudflare_email_delivery.tests.fixtures import OUTBOUND_EMAIL
@@ -26,13 +28,18 @@ class TestOutbound(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		self.posted = []
+		self.send_ids = []
+		self.failing = False
 		self.addCleanup(self.purge_queue)
 
-		def _post(session, body):
+		def _post(session, body, send_id):
 			import json
 
 			payload = json.loads(body)
 			self.posted.append(payload)
+			self.send_ids.append(send_id)
+			if self.failing:
+				raise CloudflareEmailError("The answer was lost")
 			addresses = [e["address"] for f in ("to", "cc", "bcc") for e in payload.get(f) or []]
 			return {
 				"delivered": addresses,
@@ -85,6 +92,35 @@ class TestOutbound(IntegrationTestCase):
 			)
 			self.assertTrue(payload["headers"]["References"].endswith(f"<{queue.message_id}>"))
 			self.assertIn(frappe.local.site, payload["headers"]["X-Frappe-Site"])
+
+	def test_a_queue_retry_repeats_the_id_of_each_copy(self):
+		self.send(recipients=["alice@example.com", "Bob <bob@example.com>"], now=False)
+		[name] = frappe.get_all("Email Queue", {"sender": ("like", f"%{OUTBOUND_EMAIL}%")}, pluck="name")
+		self.failing = True
+		with self.assertRaises(CloudflareEmailError):
+			cast(EmailQueue, frappe.get_doc("Email Queue", name)).send()
+		self.assertEqual(frappe.db.get_value("Email Queue", name, "status"), "Not Sent")
+		self.failing = False
+		cast(EmailQueue, frappe.get_doc("Email Queue", name)).send()
+		self.assertEqual(frappe.db.get_value("Email Queue", name, "status"), "Sent")
+
+		lost, *retried = self.send_ids
+		self.assertEqual(len(retried), 2)
+		self.assertEqual(lost, retried[0])
+		self.assertNotEqual(retried[0], retried[1])
+
+	def test_copies_that_share_a_message_id_have_their_own_ids(self):
+		# Queued separately, each recipient's entry sends the Cc a copy of its own.
+		self.send(
+			recipients=["alice@example.com", "bob@example.com"],
+			cc=["carol@example.com"],
+			queue_separately=True,
+		)
+		copies = [p for p in self.posted if p["to"][0]["address"] == "carol@example.com"]
+		self.assertEqual(len(copies), 2)
+		self.assertEqual(copies[0]["headers"]["References"], copies[1]["headers"]["References"])
+		self.assertEqual(len(self.send_ids), 4)
+		self.assertEqual(len(set(self.send_ids)), 4)
 
 	def test_inline_image_keeps_its_content_id(self):
 		# Frappe's convention: <img embed="…"> plus the bytes in inline_images; it mints the cid.

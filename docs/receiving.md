@@ -6,7 +6,7 @@ order: 4
 updated: 2026-12-30
 ---
 
-An Email Account on a Cloudflare domain has no mailbox for Frappe to poll. Instead, Cloudflare Email Routing hands each message to the [Cloudflare email relay](https://github.com/Avunu/cloudflare-email-relay), a Worker that stores it and posts it to the domain's webhook on the site. The app checks the request and passes the message to Frappe's own inbound processing, the code that handles mail pulled from an IMAP mailbox.
+An Email Account on a Cloudflare domain has no mailbox for Frappe to poll. Instead, Cloudflare Email Routing hands each message to the [Cloudflare email relay](https://github.com/Avunu/email-relay-worker), a Worker that stores it and posts it to the domain's webhook on the site. The app checks the request and passes the message to Frappe's own inbound processing, the code that handles mail pulled from an IMAP mailbox.
 
 ## Before you start
 

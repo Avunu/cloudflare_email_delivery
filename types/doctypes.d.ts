@@ -300,6 +300,8 @@ declare global {
 			sent_folder_name?: string | null;
 			/** Send via Cloudflare · Check · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
 			send_via_cloudflare?: 0 | 1;
+			/** Relay Send URL · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
+			cf_relay_url?: string | null;
 			/** Cloudflare Account ID · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
 			cf_account_id?: string | null;
 			/** Cloudflare API Token · Password · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
