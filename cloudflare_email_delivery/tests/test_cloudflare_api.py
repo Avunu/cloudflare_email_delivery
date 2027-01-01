@@ -26,6 +26,7 @@ from cloudflare_email_delivery.cloudflare_api import (
 	RelaySendingSession,
 	build_payload,
 	check_relay_url,
+	make_send_id,
 	verify_relay,
 	verify_token,
 )
@@ -472,10 +473,10 @@ class TestRelay(unittest.TestCase):
 		patcher.start()
 		self.addCleanup(patcher.stop)
 
-	def send(self, responses=None):
+	def send(self, responses=None, **kwargs):
 		self.http = ScriptedHttp(responses)
 		session = RelaySendingSession(RELAY_URL, RELAY_SECRET, http=self.http)
-		return session.send_message(build(), "sender@cf.example.com", ["alice@example.com"])
+		return session.send_message(build(), "sender@cf.example.com", ["alice@example.com"], **kwargs)
 
 	def assert_signed(self, request):
 		headers = request["headers"]
@@ -506,6 +507,19 @@ class TestRelay(unittest.TestCase):
 		self.assertNotEqual(
 			self.http.requests[0]["headers"][relay.HEADER_ID], first["headers"][relay.HEADER_ID]
 		)
+
+	def test_a_later_send_repeats_a_given_id(self):
+		ids = []
+		for _ in range(2):
+			self.send(send_id=make_send_id("abc123", "alice@example.com"))
+			[request] = self.http.requests
+			self.assert_signed(request)
+			ids.append(request["headers"][relay.HEADER_ID])
+		self.assertEqual(ids[0], ids[1])
+		# What the relay accepts as an id.
+		self.assertRegex(ids[0], r"^[A-Za-z0-9_-]{16,64}$")
+		self.assertNotEqual(ids[0], make_send_id("abc123", "bob@example.com"))
+		self.assertNotEqual(ids[0], make_send_id("abc124", "alice@example.com"))
 
 	def test_errors_name_the_relay(self):
 		with self.assertRaisesRegex(

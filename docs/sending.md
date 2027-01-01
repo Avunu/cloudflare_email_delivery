@@ -58,9 +58,11 @@ Any other header is dropped, because Cloudflare would refuse the whole message f
 
 ## When a send fails
 
-Within one send, the app retries a rate limit (HTTP 429) after the time Cloudflare's `Retry-After` header asks for (2 and then 4 seconds without one), and a server error or a network error after 1 and then 2 seconds, three attempts in all. No wait is longer than 10 seconds. The relay sends a message once even when its answer was lost and the app repeats the request. Any other refusal is not retried.
+Within one send, the app retries a rate limit (HTTP 429) after the time Cloudflare's `Retry-After` header asks for (2 and then 4 seconds without one), and a server error or a network error after 1 and then 2 seconds, three attempts in all. No wait is longer than 10 seconds. Any other refusal is not retried.
 
 When the API call fails, Frappe records the error on the Email Queue entry and sets it back to **Not Sent** (or **Partially Sent** when other recipients already got their copy), and the scheduler tries it again later. Once the entry has been retried **Email Retry Limit** times (System Settings, 3 by default), the next failure sets it to **Error** and its owner gets a notification, "Failed to send email with subject: …". That retry cycle is Frappe's behaviour, the same as for SMTP.
+
+Through the relay, neither kind of retry sends a message twice. Each recipient's copy of an Email Queue entry has an id that stays the same, and for an hour the relay answers a repeated id without sending again. This matters when a message was sent but the relay's answer was lost. A send that failed can be repeated at any time.
 
 Two cases fail at once:
 

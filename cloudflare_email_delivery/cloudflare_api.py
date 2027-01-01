@@ -40,6 +40,7 @@ with the secret it signs inbound deliveries with instead of an API token: see
 """
 
 import base64
+import hashlib
 import json
 import logging
 import mimetypes
@@ -544,7 +545,7 @@ class CloudflareSendingSession:
 		"""
 		return {"Authorization": f"Bearer {self._api_token}"}
 
-	def _post(self, body):
+	def _post(self, body, send_id):
 		"""POST ``body`` with the retry matrix; return Cloudflare's ``result``.
 
 		- network error, 5xx: retry with a 1 s, 2 s back-off;
@@ -552,11 +553,11 @@ class CloudflareSendingSession:
 		- 401/403: remembered as fatal so the rest of the batch fails fast;
 		- 200 without ``success: true``, or any other 4xx: raised, no retry
 		(the request is malformed or too big, retrying cannot help).
+
+		Every attempt carries the same ``send_id``.
 		"""
 		last_error = None
 		service = self._service
-		# One id for every attempt at this message.
-		send_id = uuid.uuid4().hex
 		for attempt in range(1, MAX_ATTEMPTS + 1):
 			try:
 				response = self._http.post(
@@ -645,13 +646,16 @@ class CloudflareSendingSession:
 
 	# -- sending ------------------------------------------------------------
 
-	def send_message(self, message, smtp_from, smtp_to_list):  # frappe-vulture:ignore
+	def send_message(self, message, smtp_from, smtp_to_list, send_id=None):  # frappe-vulture:ignore
 		"""Send one prepared message; return Cloudflare's message id.
 
 		``smtp_from`` is deliberately unused: the envelope sender
 		(``Return-Path``) is reserved by Cloudflare, and the ``From`` header
 		is the address Frappe wants shown. The returned id is informational -
 		Frappe's ``Message-Id`` is what Email Queue and Communication store.
+
+		``send_id`` (see ``make_send_id``) is what the relay recognises a repeated
+		message by; without one, only the attempts of this call count as repeats.
 		"""
 		if self._fatal_error is not None:
 			raise CloudflareEmailError(
@@ -667,7 +671,7 @@ class CloudflareSendingSession:
 				f"Message is {len(body) / 1024 / 1024:.1f} MiB once encoded; "
 				f"Cloudflare accepts at most {MAX_BODY_BYTES // 1024 // 1024} MiB."
 			)
-		result = self._post(body)
+		result = self._post(body, send_id or uuid.uuid4().hex)
 		self._check_recipients(result, payload)
 		_logger.info(
 			"Cloudflare accepted %s as %s",
@@ -702,6 +706,17 @@ def check_relay_url(url):
 			"the tenant in lower case, nothing after it)."
 		)
 	return url
+
+
+def make_send_id(queue_name, recipient):
+	"""The id of one recipient's copy of an Email Queue entry, the same each time it is sent.
+
+	Frappe sends a failed entry again later, in a new job. With an id made up per call, the
+	relay would take that for a new message and send it twice when only its answer was lost.
+	``Message-Id`` does not identify a copy: entries queued separately share one, and a Cc
+	recipient gets a copy from each of them.
+	"""
+	return hashlib.sha256(f"{queue_name}\n{recipient}".encode()).hexdigest()[:32]
 
 
 def _relay_headers(secret, send_id, body):
@@ -753,6 +768,7 @@ class RelaySendingSession(CloudflareSendingSession):
 	URL and the authentication differ. Every attempt is signed afresh, because the
 	relay refuses a timestamp over five minutes old, but all attempts at one
 	message carry one id: a retry after a lost answer does not send it twice.
+	The relay remembers the id for an hour, and forgets it when a send failed.
 	The relay cannot tell bounced recipients apart; it reports them all as queued.
 	"""
 

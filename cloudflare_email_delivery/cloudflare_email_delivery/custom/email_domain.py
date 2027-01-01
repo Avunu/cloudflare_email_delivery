@@ -266,4 +266,5 @@ def send(email_queue_doc, sender: str, recipient: str, message: bytes | str):
 	# Frappe keeps the display name on the envelope recipient ("Bob <bob@example.com>");
 	# the envelope wants the bare address, the header supplies the name.
 	address = parseaddr(recipient)[1] or recipient
-	get_sending_session(settings).send_message(msg, sender, [address])
+	send_id = cloudflare_api.make_send_id(email_queue_doc.name, recipient)
+	get_sending_session(settings).send_message(msg, sender, [address], send_id=send_id)
