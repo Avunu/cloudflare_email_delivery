@@ -3,9 +3,12 @@
 """The migration that split sending from receiving: a domain that sent via Cloudflare keeps
 receiving through its webhook, and a domain that did not send is left alone."""
 
+from typing import cast
+
 import frappe
 from frappe.modules.utils import sync_customizations
 from frappe.tests import IntegrationTestCase
+from frappe.utils.redis_wrapper import ClientCache
 
 from cloudflare_email_delivery.patches import split_cloudflare_directions
 from cloudflare_email_delivery.tests import fixtures
@@ -30,7 +33,7 @@ class TestSplitCloudflareDirections(IntegrationTestCase):
 	def test_a_site_from_before_the_split_gets_the_new_fields_first(self):
 		frappe.delete_doc("Custom Field", "Email Domain-receive_via_cloudflare", force=True)
 		frappe.db.sql_ddl("alter table `tabEmail Domain` drop column `receive_via_cloudflare`")
-		frappe.client_cache.delete_value("table_columns::tabEmail Domain")
+		cast(ClientCache, frappe.client_cache).delete_value("table_columns::tabEmail Domain")
 		# The dropped column is committed at once, so a failing patch must not leave it missing.
 		self.addCleanup(sync_customizations, app="cloudflare_email_delivery")
 
