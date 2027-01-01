@@ -4,6 +4,7 @@
 receiving through its webhook, and a domain that did not send is left alone."""
 
 import frappe
+from frappe.modules.utils import sync_customizations
 from frappe.tests import IntegrationTestCase
 
 from cloudflare_email_delivery.patches import split_cloudflare_directions
@@ -24,6 +25,18 @@ class TestSplitCloudflareDirections(IntegrationTestCase):
 	def test_a_domain_that_sent_via_cloudflare_keeps_receiving(self):
 		frappe.db.set_value("Email Domain", fixtures.DOMAIN, "receive_via_cloudflare", 0)
 		split_cloudflare_directions.execute()
+		self.assertEqual(frappe.db.get_value("Email Domain", fixtures.DOMAIN, "receive_via_cloudflare"), 1)
+
+	def test_a_site_from_before_the_split_gets_the_new_fields_first(self):
+		frappe.delete_doc("Custom Field", "Email Domain-receive_via_cloudflare", force=True)
+		frappe.db.sql_ddl("alter table `tabEmail Domain` drop column `receive_via_cloudflare`")
+		frappe.client_cache.delete_value("table_columns::tabEmail Domain")
+		# The dropped column is committed at once, so a failing patch must not leave it missing.
+		self.addCleanup(sync_customizations, app="cloudflare_email_delivery")
+
+		split_cloudflare_directions.execute()
+
+		self.assertTrue(frappe.db.exists("Custom Field", "Email Domain-receive_via_cloudflare"))
 		self.assertEqual(frappe.db.get_value("Email Domain", fixtures.DOMAIN, "receive_via_cloudflare"), 1)
 
 	def test_a_domain_that_did_not_send_is_left_alone(self):
