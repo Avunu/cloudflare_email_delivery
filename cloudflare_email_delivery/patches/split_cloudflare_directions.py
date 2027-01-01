@@ -6,13 +6,20 @@ A domain that sent via Cloudflare also received through its webhook, so every su
 gets ``receive_via_cloudflare`` and keeps receiving. The Email Account's single hidden
 ``cf_enabled`` check is replaced by one check per direction, and the two section-level rules
 that hid the account's incoming and outgoing sections (which also hid the Enable checkboxes)
-are replaced by field-level rules, which the sync has already written by the time this runs.
+are replaced by field-level rules, which the sync writes.
 """
 
 import frappe
+from frappe.modules.utils import sync_customizations
 
 
 def execute() -> None:
+	# A migration syncs the custom fields after all patches, and patches.sync_customizations
+	# has already run on a site that had an earlier release, so it does not run again there:
+	# without this, the column does not exist yet and the migration fails.
+	if not frappe.db.has_column("Email Domain", "receive_via_cloudflare"):
+		sync_customizations(app="cloudflare_email_delivery")
+
 	frappe.db.set_value(
 		"Email Domain", {"send_via_cloudflare": 1}, "receive_via_cloudflare", 1, update_modified=False
 	)
