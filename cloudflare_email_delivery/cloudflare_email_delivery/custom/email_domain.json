@@ -18,12 +18,22 @@
         },
         {
             "depends_on": "eval:doc.send_via_cloudflare",
+            "description": "<code>https://&lt;relay host&gt;/send/&lt;tenant&gt;</code>. Sends through the Cloudflare email relay, signed with the Webhook Secret below, so no account ID or API token is needed. Leave empty to call the Cloudflare API from this site.",
+            "dt": "Email Domain",
+            "fieldname": "cf_relay_url",
+            "fieldtype": "Data",
+            "insert_after": "send_via_cloudflare",
+            "label": "Relay Send URL",
+            "module": "Cloudflare Email Delivery"
+        },
+        {
+            "depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "dt": "Email Domain",
             "fieldname": "cf_account_id",
             "fieldtype": "Data",
-            "insert_after": "send_via_cloudflare",
+            "insert_after": "cf_relay_url",
             "label": "Cloudflare Account ID",
-            "mandatory_depends_on": "eval:doc.send_via_cloudflare",
+            "mandatory_depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "module": "Cloudflare Email Delivery"
         },
         {
@@ -34,13 +44,13 @@
             "module": "Cloudflare Email Delivery"
         },
         {
-            "depends_on": "eval:doc.send_via_cloudflare",
+            "depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "dt": "Email Domain",
             "fieldname": "cf_api_token",
             "fieldtype": "Password",
             "insert_after": "cf_column_break",
             "label": "Cloudflare API Token",
-            "mandatory_depends_on": "eval:doc.send_via_cloudflare",
+            "mandatory_depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "module": "Cloudflare Email Delivery"
         },
         {
@@ -105,8 +115,8 @@
             "module": "Cloudflare Email Delivery"
         },
         {
-            "depends_on": "eval:doc.receive_via_cloudflare",
-            "description": "The relay signs every delivery with this (the tenant's <code>secret</code>). Use <em>Copy Webhook Secret</em> / <em>Regenerate Webhook Secret</em> (System Manager).",
+            "depends_on": "eval:doc.receive_via_cloudflare || (doc.send_via_cloudflare && doc.cf_relay_url)",
+            "description": "The one secret shared with the relay (the tenant's <code>secret</code>): the relay signs every delivery with it, and this site signs the mail it sends through the relay. Use <em>Copy Webhook Secret</em> / <em>Regenerate Webhook Secret</em> (System Manager).",
             "dt": "Email Domain",
             "fieldname": "cf_webhook_secret",
             "fieldtype": "Password",

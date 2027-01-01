@@ -103,6 +103,15 @@ class TestDeskApi(IntegrationTestCase):
 		self.assertEqual(api.get_webhook_secret(DOMAIN), new_secret)
 		self.assertTrue(frappe.message_log)
 
+	def test_regenerate_for_a_domain_that_only_sends_through_the_relay(self):
+		frappe.db.set_value("Email Domain", DOMAIN, {"receive_via_cloudflare": 0, "cf_relay_url": ""})
+		with self.assertRaises(frappe.ValidationError):
+			api.regenerate_webhook_secret(DOMAIN)
+		frappe.db.set_value("Email Domain", DOMAIN, "cf_relay_url", "https://relay.example.com/send/acme")
+		old_secret = api.get_webhook_secret(DOMAIN)
+		api.regenerate_webhook_secret(DOMAIN)
+		self.assertNotEqual(api.get_webhook_secret(DOMAIN), old_secret)
+
 	def test_regenerate_refuses_a_domain_that_is_not_ours(self):
 		make_plain_domain(SMTP_DOMAIN)
 		with self.assertRaises(frappe.ValidationError):

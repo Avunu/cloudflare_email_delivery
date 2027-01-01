@@ -4,7 +4,7 @@
 # Derived from mail_cloudflare/cloudflare_api.py in Avunu/avunu-odoo-addons
 # (AGPL-3.0-or-later), relicensed under this app's MIT licence by its copyright
 # holder, Avunu LLC. Keep the two in step: they encode the same API facts.
-"""Pure client for the Cloudflare Email Sending REST API.
+"""Pure client for the Cloudflare Email Sending REST API, called directly or through the relay.
 
 No Frappe import in here on purpose: everything ``send()`` needs to turn the
 ``email.message.EmailMessage`` Frappe already built into a Cloudflare send
@@ -32,17 +32,26 @@ Facts about the API this module encodes (verified against the docs on
   ``GET /accounts/{account_id}/tokens/verify`` and ``GET /user/tokens/verify``
   both return ``result: {id, status, ...}``. The reference does not say which
   kind of token each one accepts, so ``verify_token`` tries both.
+
+The email relay (Avunu/email-relay-worker) takes the same request body at
+``POST <relay>/send/<tenant>`` and answers in the same shape, but authenticates
+with the secret it signs inbound deliveries with instead of an API token: see
+``RelaySendingSession``.
 """
 
 import base64
+import hashlib
 import json
 import logging
 import mimetypes
 import re
 import time
+import uuid
 from email.utils import getaddresses
 
 import requests
+
+from cloudflare_email_delivery import relay
 
 _logger = logging.getLogger("cloudflare_email_delivery.cloudflare_api")
 
@@ -115,6 +124,11 @@ HEADER_ALLOWED_PREFIXES = ("x-",)
 # Message-ids inside References/In-Reply-To: ``<`` ... ``>`` tokens, whatever
 # the separator (space, comma, folded whitespace) between them.
 _MSGID_RE = re.compile(r"<[^<>]+>")
+
+# ``https://<relay host>/send/<tenant slug>``; plain http only for a local ``wrangler dev``.
+_RELAY_URL_RE = re.compile(
+	r"(https://[^/?#\s@]+|http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?)/send/[a-z0-9][a-z0-9-]*"
+)
 
 # Module-level so tests can patch it out of the retry back-off.
 _sleep = time.sleep
@@ -411,6 +425,11 @@ def _describe(status, payload):
 	return f"HTTP {status}" + (f" ({details})" if details else "")
 
 
+def _sentence(text):
+	"""``text`` with a capital first letter, the rest untouched."""
+	return text[:1].upper() + text[1:]
+
+
 def _first_code(payload):
 	errors = (payload or {}).get("errors") or []
 	return errors[0].get("code") if errors and isinstance(errors[0], dict) else None
@@ -506,23 +525,27 @@ class CloudflareSendingSession:
 	first fatal error (401/403) fails the rest of the batch fast.
 	"""
 
+	# Who answers, as error messages name it.
+	_service = "Cloudflare"
+
 	def __init__(self, account_id, api_token, *, http=None):
 		self.account_id = account_id
 		self._send_url = SEND_URL.format(account_id=account_id)
-		# Sent per request instead of stored on the session object so an
-		# injected ``http`` is left untouched and the token never sits on a
-		# shared object.
-		self._headers = {
-			"Authorization": f"Bearer {api_token}",
-			"Content-Type": "application/json",
-			"Accept": "application/json",
-		}
+		self._api_token = api_token
 		self._http = http or requests.Session()
 		self._fatal_error = None
 
 	# -- internals ------------------------------------------------------------
 
-	def _post(self, body):
+	def _auth_headers(self, send_id, body):
+		"""The headers that authenticate one attempt at sending ``body``.
+
+		Passed per request instead of stored on ``http`` so an injected session
+		is left untouched and the token never sits on a shared object.
+		"""
+		return {"Authorization": f"Bearer {self._api_token}"}
+
+	def _post(self, body, send_id):
 		"""POST ``body`` with the retry matrix; return Cloudflare's ``result``.
 
 		- network error, 5xx: retry with a 1 s, 2 s back-off;
@@ -530,18 +553,27 @@ class CloudflareSendingSession:
 		- 401/403: remembered as fatal so the rest of the batch fails fast;
 		- 200 without ``success: true``, or any other 4xx: raised, no retry
 		(the request is malformed or too big, retrying cannot help).
+
+		Every attempt carries the same ``send_id``.
 		"""
 		last_error = None
+		service = self._service
 		for attempt in range(1, MAX_ATTEMPTS + 1):
 			try:
 				response = self._http.post(
 					self._send_url,
 					data=body,
-					headers=self._headers,
+					headers={
+						"Content-Type": "application/json",
+						"Accept": "application/json",
+						**self._auth_headers(send_id, body),
+					},
 					timeout=REQUEST_TIMEOUT,
+					# Neither service redirects; a login page in front of the relay would.
+					allow_redirects=False,
 				)
 			except requests.RequestException as exc:
-				last_error = CloudflareEmailError(f"Could not reach Cloudflare: {exc}")
+				last_error = CloudflareEmailError(f"Could not reach {service}: {exc}")
 				delay = 2 ** (attempt - 1)
 			else:
 				status = response.status_code
@@ -550,12 +582,12 @@ class CloudflareSendingSession:
 					if payload and payload.get("success"):
 						return payload.get("result") or {}
 					raise CloudflareEmailError(
-						f"Cloudflare answered {_describe(status, payload)} without success: true",
+						f"{_sentence(service)} answered {_describe(status, payload)} without success: true",
 						status=status,
 						code=_first_code(payload),
 					)
 				last_error = CloudflareEmailError(
-					f"Cloudflare refused the message: {_describe(status, payload)}",
+					f"{_sentence(service)} refused the message: {_describe(status, payload)}",
 					status=status,
 					code=_first_code(payload),
 					fatal=status in (401, 403),
@@ -614,13 +646,16 @@ class CloudflareSendingSession:
 
 	# -- sending ------------------------------------------------------------
 
-	def send_message(self, message, smtp_from, smtp_to_list):  # frappe-vulture:ignore
+	def send_message(self, message, smtp_from, smtp_to_list, send_id=None):  # frappe-vulture:ignore
 		"""Send one prepared message; return Cloudflare's message id.
 
 		``smtp_from`` is deliberately unused: the envelope sender
 		(``Return-Path``) is reserved by Cloudflare, and the ``From`` header
 		is the address Frappe wants shown. The returned id is informational -
 		Frappe's ``Message-Id`` is what Email Queue and Communication store.
+
+		``send_id`` (see ``make_send_id``) is what the relay recognises a repeated
+		message by; without one, only the attempts of this call count as repeats.
 		"""
 		if self._fatal_error is not None:
 			raise CloudflareEmailError(
@@ -636,7 +671,7 @@ class CloudflareSendingSession:
 				f"Message is {len(body) / 1024 / 1024:.1f} MiB once encoded; "
 				f"Cloudflare accepts at most {MAX_BODY_BYTES // 1024 // 1024} MiB."
 			)
-		result = self._post(body)
+		result = self._post(body, send_id or uuid.uuid4().hex)
 		self._check_recipients(result, payload)
 		_logger.info(
 			"Cloudflare accepted %s as %s",
@@ -654,3 +689,95 @@ class CloudflareSendingSession:
 			self._http.close()
 		except Exception:
 			_logger.debug("Ignoring error while closing the Cloudflare session")
+
+
+# ---------------------------------------------------------------------------
+# Through the email relay
+# ---------------------------------------------------------------------------
+
+
+def check_relay_url(url):
+	"""``url`` without surrounding space or a trailing slash, or ``CloudflareEmailError``
+	when it is not a relay's send URL."""
+	url = (url or "").strip().rstrip("/")
+	if not _RELAY_URL_RE.fullmatch(url):
+		raise CloudflareEmailError(
+			"The relay send URL must look like https://<relay host>/send/<tenant> (https, "
+			"the tenant in lower case, nothing after it)."
+		)
+	return url
+
+
+def make_send_id(queue_name, recipient):
+	"""The id of one recipient's copy of an Email Queue entry, the same each time it is sent.
+
+	Frappe sends a failed entry again later, in a new job. With an id made up per call, the
+	relay would take that for a new message and send it twice when only its answer was lost.
+	``Message-Id`` does not identify a copy: entries queued separately share one, and a Cc
+	recipient gets a copy from each of them.
+	"""
+	return hashlib.sha256(f"{queue_name}\n{recipient}".encode()).hexdigest()[:32]
+
+
+def _relay_headers(secret, send_id, body):
+	timestamp = int(time.time())
+	return {
+		relay.HEADER_ID: send_id,
+		relay.HEADER_TIMESTAMP: str(timestamp),
+		relay.HEADER_SIGNATURE: relay.sign_send(secret, timestamp, send_id, body),
+	}
+
+
+def verify_relay(relay_url, secret, http=None):
+	"""Check that the relay knows this tenant by ``secret`` and can send for it.
+
+	Sends nothing. Returns the relay's ``result`` (``{tenant, domains}``) and raises
+	``CloudflareEmailError`` otherwise; 401/403 are ``fatal``.
+	"""
+	owns_http = http is None
+	http = http or requests.Session()
+	try:
+		response = http.post(
+			f"{check_relay_url(relay_url)}/verify",
+			data=b"",
+			headers={"Accept": "application/json", **_relay_headers(secret, uuid.uuid4().hex, b"")},
+			timeout=REQUEST_TIMEOUT,
+			allow_redirects=False,
+		)
+	except requests.RequestException as exc:
+		raise CloudflareEmailError(f"Could not reach the email relay: {exc}") from exc
+	finally:
+		if owns_http:
+			http.close()
+	payload = _parse_json(response)
+	status = response.status_code
+	if status != 200 or not payload or not payload.get("success"):
+		raise CloudflareEmailError(
+			f"The email relay refused the connection: {_describe(status, payload)}",
+			status=status,
+			code=_first_code(payload),
+			fatal=status in (401, 403),
+		)
+	return payload.get("result") or {}
+
+
+class RelaySendingSession(CloudflareSendingSession):
+	"""Sends through the email relay, signed with the secret it signs inbound deliveries with.
+
+	The relay takes the API's request body and answers in its shape, so only the
+	URL and the authentication differ. Every attempt is signed afresh, because the
+	relay refuses a timestamp over five minutes old, but all attempts at one
+	message carry one id: a retry after a lost answer does not send it twice.
+	The relay remembers the id for an hour, and forgets it when a send failed.
+	The relay cannot tell bounced recipients apart; it reports them all as queued.
+	"""
+
+	_service = "the email relay"
+
+	def __init__(self, relay_url, secret, **kwargs):
+		super().__init__(None, None, **kwargs)
+		self._send_url = check_relay_url(relay_url)
+		self._secret = secret
+
+	def _auth_headers(self, send_id, body):
+		return _relay_headers(self._secret, send_id, body)
