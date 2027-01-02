@@ -4,7 +4,7 @@
 from . import __version__
 
 app_description = "Send and receive Frappe email through Cloudflare, with no SMTP or IMAP server"
-app_email = "mail@avu.nu"
+app_email = "mail@avunu.net"
 app_license = "MIT"
 app_name = "cloudflare_email_delivery"
 app_publisher = "Avunu LLC"
