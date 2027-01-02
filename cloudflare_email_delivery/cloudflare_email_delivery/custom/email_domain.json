@@ -18,12 +18,22 @@
         },
         {
             "depends_on": "eval:doc.send_via_cloudflare",
+            "description": "<code>https://&lt;relay host&gt;/send/&lt;tenant&gt;</code>. Sends through the Cloudflare email relay, signed with the Webhook Secret below, so no account ID or API token is needed. Leave empty to call the Cloudflare API from this site.",
+            "dt": "Email Domain",
+            "fieldname": "cf_relay_url",
+            "fieldtype": "Data",
+            "insert_after": "send_via_cloudflare",
+            "label": "Relay Send URL",
+            "module": "Cloudflare Email Delivery"
+        },
+        {
+            "depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "dt": "Email Domain",
             "fieldname": "cf_account_id",
             "fieldtype": "Data",
-            "insert_after": "send_via_cloudflare",
+            "insert_after": "cf_relay_url",
             "label": "Cloudflare Account ID",
-            "mandatory_depends_on": "eval:doc.send_via_cloudflare",
+            "mandatory_depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "module": "Cloudflare Email Delivery"
         },
         {
@@ -34,17 +44,16 @@
             "module": "Cloudflare Email Delivery"
         },
         {
-            "depends_on": "eval:doc.send_via_cloudflare",
+            "depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "dt": "Email Domain",
             "fieldname": "cf_api_token",
             "fieldtype": "Password",
             "insert_after": "cf_column_break",
             "label": "Cloudflare API Token",
-            "mandatory_depends_on": "eval:doc.send_via_cloudflare",
+            "mandatory_depends_on": "eval:doc.send_via_cloudflare && !doc.cf_relay_url",
             "module": "Cloudflare Email Delivery"
         },
         {
-            "depends_on": "eval:doc.send_via_cloudflare",
             "dt": "Email Domain",
             "fieldname": "cf_receiving_section",
             "fieldtype": "Section Break",
@@ -53,11 +62,21 @@
             "module": "Cloudflare Email Delivery"
         },
         {
+            "description": "Takes the mail the Cloudflare email relay posts to this domain's Webhook URL, for the Email Accounts on this domain.",
+            "dt": "Email Domain",
+            "fieldname": "receive_via_cloudflare",
+            "fieldtype": "Check",
+            "insert_after": "cf_receiving_section",
+            "label": "Receive via Cloudflare",
+            "module": "Cloudflare Email Delivery"
+        },
+        {
+            "depends_on": "eval:doc.receive_via_cloudflare",
             "description": "Give this to the relay fleet's onboarding as the tenant's <code>inboundUrl</code>. One URL serves every address on this domain. Built from <code>host_name</code> in the site config; it embeds the key below.",
             "dt": "Email Domain",
             "fieldname": "cf_webhook_url",
             "fieldtype": "Data",
-            "insert_after": "cf_receiving_section",
+            "insert_after": "receive_via_cloudflare",
             "label": "Webhook URL",
             "length": 512,
             "module": "Cloudflare Email Delivery",
@@ -65,6 +84,7 @@
             "read_only": 1
         },
         {
+            "depends_on": "eval:doc.receive_via_cloudflare",
             "dt": "Email Domain",
             "fieldname": "cf_webhook_key",
             "fieldtype": "Data",
@@ -77,6 +97,7 @@
             "search_index": 1
         },
         {
+            "depends_on": "eval:doc.receive_via_cloudflare",
             "description": "Takes mail for addresses on this domain that no Email Account owns. Leave empty to refuse them. Must have <em>Enable Incoming</em> ticked.",
             "dt": "Email Domain",
             "fieldname": "cf_catch_all_account",
@@ -94,7 +115,8 @@
             "module": "Cloudflare Email Delivery"
         },
         {
-            "description": "The relay signs every delivery with this (the tenant's <code>secret</code>). Use <em>Copy Webhook Secret</em> / <em>Regenerate Webhook Secret</em> (System Manager).",
+            "depends_on": "eval:doc.receive_via_cloudflare || (doc.send_via_cloudflare && doc.cf_relay_url)",
+            "description": "The one secret shared with the relay (the tenant's <code>secret</code>): the relay signs every delivery with it, and this site signs the mail it sends through the relay. Use <em>Copy Webhook Secret</em> / <em>Regenerate Webhook Secret</em> (System Manager).",
             "dt": "Email Domain",
             "fieldname": "cf_webhook_secret",
             "fieldtype": "Password",
@@ -105,6 +127,7 @@
             "read_only": 1
         },
         {
+            "depends_on": "eval:doc.receive_via_cloudflare",
             "dt": "Email Domain",
             "fieldname": "cf_webhook_help",
             "fieldtype": "HTML",
@@ -129,9 +152,81 @@
             "doctype_or_field": "DocField",
             "field_name": "email_server",
             "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "email_server",
+            "module": "Cloudflare Email Delivery",
             "property": "mandatory_depends_on",
             "property_type": "Data",
-            "value": "eval:!doc.send_via_cloudflare"
+            "value": "eval:!doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "use_imap",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "use_ssl",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "use_starttls",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:doc.use_imap && !doc.use_ssl && !doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "incoming_port",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "validate_ssl_certificate",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:doc.use_ssl && !doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "append_emails_to_sent_folder",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:doc.use_imap && !doc.receive_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "sent_folder_name",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:doc.append_emails_to_sent_folder && !doc.receive_via_cloudflare"
         },
         {
             "doc_type": "Email Domain",
@@ -140,7 +235,7 @@
             "module": "Cloudflare Email Delivery",
             "property": "depends_on",
             "property_type": "Data",
-            "value": "eval:!doc.send_via_cloudflare"
+            "value": "eval:!doc.send_via_cloudflare || !doc.receive_via_cloudflare"
         },
         {
             "doc_type": "Email Domain",
@@ -156,9 +251,54 @@
             "doctype_or_field": "DocField",
             "field_name": "smtp_server",
             "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.send_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "smtp_server",
+            "module": "Cloudflare Email Delivery",
             "property": "mandatory_depends_on",
             "property_type": "Data",
             "value": "eval:!doc.send_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "use_tls",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.send_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "smtp_port",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.send_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "use_ssl_for_outgoing",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:!doc.send_via_cloudflare"
+        },
+        {
+            "doc_type": "Email Domain",
+            "doctype_or_field": "DocField",
+            "field_name": "validate_ssl_certificate_for_outgoing",
+            "module": "Cloudflare Email Delivery",
+            "property": "depends_on",
+            "property_type": "Data",
+            "value": "eval:doc.use_ssl_for_outgoing && !doc.send_via_cloudflare"
         }
     ],
     "sync_on_migrate": 1

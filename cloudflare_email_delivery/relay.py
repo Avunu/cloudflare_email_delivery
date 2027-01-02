@@ -1,11 +1,12 @@
 # Copyright (c) 2026, Avunu LLC and contributors
 # For license information, please see license.txt
-"""The relay's wire contract: request signing and the SMTP envelope headers.
+"""The relay's wire contract, both directions: request signing and the SMTP envelope headers.
 
 Pure functions, no Frappe import, so they can be unit-tested without a site and
 stay byte-for-byte compatible with the Odoo module and the relay itself. The
-contract is documented in Avunu/cloudflare-email-relay's README; the vector
-every implementation pins is ``sign("key", 1700000000, b"hello")``.
+contract is documented in Avunu/email-relay-worker's README; the vectors every
+implementation pins are ``sign("key", 1700000000, b"hello")`` and
+``sign_send("key", 1700000000, "0123456789abcdef", b"hello")``.
 """
 
 import hashlib
@@ -47,6 +48,18 @@ def _as_bytes(body: bytes | str) -> bytes:
 def sign(secret: str, timestamp: int | str, body: bytes | str) -> str:
 	"""``v1=`` + hex HMAC-SHA256 over ``"<timestamp>."`` followed by the body bytes."""
 	digest = hmac.new(secret.encode(), f"{timestamp}.".encode() + _as_bytes(body), hashlib.sha256)
+	return f"{SIGNATURE_SCHEME}={digest.hexdigest()}"
+
+
+def sign_send(secret: str, timestamp: int | str, send_id: str, body: bytes | str) -> str:
+	"""The signature of a request to the relay's send endpoint: ``v1=`` + hex HMAC-SHA256 over
+	``"send.<timestamp>.<send_id>."`` followed by the body bytes.
+
+	Same secret as ``sign``; the leading word keeps a signature of one direction from
+	verifying in the other, and the id is what the relay recognises a repeated request by.
+	"""
+	prefix = f"send.{timestamp}.{send_id}.".encode()
+	digest = hmac.new(secret.encode(), prefix + _as_bytes(body), hashlib.sha256)
 	return f"{SIGNATURE_SCHEME}={digest.hexdigest()}"
 
 

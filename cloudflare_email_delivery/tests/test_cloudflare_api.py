@@ -14,7 +14,7 @@ from unittest.mock import patch
 import requests
 from requests.structures import CaseInsensitiveDict
 
-from cloudflare_email_delivery import cloudflare_api
+from cloudflare_email_delivery import cloudflare_api, relay
 from cloudflare_email_delivery.cloudflare_api import (
 	ACCOUNT_VERIFY_URL,
 	MAX_HEADER_VALUE_BYTES,
@@ -23,7 +23,11 @@ from cloudflare_email_delivery.cloudflare_api import (
 	USER_VERIFY_URL,
 	CloudflareEmailError,
 	CloudflareSendingSession,
+	RelaySendingSession,
 	build_payload,
+	check_relay_url,
+	make_send_id,
+	verify_relay,
 	verify_token,
 )
 
@@ -456,6 +460,108 @@ class TestSession(unittest.TestCase):
 			)
 		self.assertEqual(result, "cf-partial")
 		self.assertTrue(any("bob@example.com" in line for line in logs.output))
+
+
+RELAY_URL = "https://email-relay.example.workers.dev/send/acme"
+RELAY_SECRET = "a-webhook-secret-of-sufficient-length"
+
+
+class TestRelay(unittest.TestCase):
+	def setUp(self):
+		self.sleeps = []
+		patcher = patch.object(cloudflare_api, "_sleep", self.sleeps.append)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def send(self, responses=None, **kwargs):
+		self.http = ScriptedHttp(responses)
+		session = RelaySendingSession(RELAY_URL, RELAY_SECRET, http=self.http)
+		return session.send_message(build(), "sender@cf.example.com", ["alice@example.com"], **kwargs)
+
+	def assert_signed(self, request):
+		headers = request["headers"]
+		self.assertEqual(
+			headers[relay.HEADER_SIGNATURE],
+			relay.sign_send(
+				RELAY_SECRET, headers[relay.HEADER_TIMESTAMP], headers[relay.HEADER_ID], request["body"]
+			),
+		)
+		self.assertNotIn("Authorization", headers)
+
+	def test_posts_the_same_payload_signed(self):
+		self.assertEqual(self.send([success(queued=["alice@example.com"], message_id="cf-7")]), "cf-7")
+		[request] = self.http.requests
+		self.assertEqual((request["method"], request["url"]), ("POST", RELAY_URL))
+		self.assertEqual(request["json"], build_payload(build(), ["alice@example.com"]))
+		self.assert_signed(request)
+
+	def test_a_retry_repeats_the_id_and_signs_again(self):
+		with patch.object(cloudflare_api.time, "time", side_effect=[1700000000, 1700000031]):
+			self.send([requests.ConnectionError("lost"), success(queued=["alice@example.com"])])
+		first, second = self.http.requests
+		self.assertEqual(first["headers"][relay.HEADER_ID], second["headers"][relay.HEADER_ID])
+		self.assertEqual(second["headers"][relay.HEADER_TIMESTAMP], "1700000031")
+		self.assert_signed(first)
+		self.assert_signed(second)
+		self.send()
+		self.assertNotEqual(
+			self.http.requests[0]["headers"][relay.HEADER_ID], first["headers"][relay.HEADER_ID]
+		)
+
+	def test_a_later_send_repeats_a_given_id(self):
+		ids = []
+		for _ in range(2):
+			self.send(send_id=make_send_id("abc123", "alice@example.com"))
+			[request] = self.http.requests
+			self.assert_signed(request)
+			ids.append(request["headers"][relay.HEADER_ID])
+		self.assertEqual(ids[0], ids[1])
+		# What the relay accepts as an id.
+		self.assertRegex(ids[0], r"^[A-Za-z0-9_-]{16,64}$")
+		self.assertNotEqual(ids[0], make_send_id("abc123", "bob@example.com"))
+		self.assertNotEqual(ids[0], make_send_id("abc124", "alice@example.com"))
+
+	def test_errors_name_the_relay(self):
+		with self.assertRaisesRegex(
+			CloudflareEmailError, r"^The email relay refused the message: HTTP 422 \(E_SENDER_NOT_ALLOWED"
+		) as raised:
+			self.send([error(422, "E_SENDER_NOT_ALLOWED", "not yours")])
+		self.assertFalse(raised.exception.fatal)
+		self.assertEqual(len(self.http.requests), 1)
+
+	def test_a_redirect_is_an_error(self):
+		with self.assertRaisesRegex(CloudflareEmailError, "HTTP 302"):
+			self.send([(302, "", {"Location": "https://login.example.com/"})])
+
+	def test_verify(self):
+		http = ScriptedHttp([(200, {"success": True, "result": {"tenant": "acme"}})])
+		self.assertEqual(verify_relay(RELAY_URL + "/", RELAY_SECRET, http=http), {"tenant": "acme"})
+		[request] = http.requests
+		self.assertEqual((request["method"], request["url"]), ("POST", f"{RELAY_URL}/verify"))
+		self.assert_signed(request)
+
+	def test_verify_refused_and_unreachable(self):
+		with self.assertRaisesRegex(CloudflareEmailError, "HTTP 401") as raised:
+			verify_relay(RELAY_URL, RELAY_SECRET, http=ScriptedHttp([error(401, "E_UNAUTHORIZED", "no")]))
+		self.assertTrue(raised.exception.fatal)
+		with self.assertRaisesRegex(CloudflareEmailError, "Could not reach the email relay"):
+			verify_relay(RELAY_URL, RELAY_SECRET, http=ScriptedHttp([requests.ConnectionError("dns")]))
+
+	def test_relay_url(self):
+		self.assertEqual(check_relay_url(f" {RELAY_URL}/ "), RELAY_URL)
+		self.assertTrue(check_relay_url("http://localhost:8787/send/dev"))
+		for url in (
+			None,
+			"",
+			"https://relay.example.com",
+			"http://relay.example.com/send/acme",
+			"https://relay.example.com/send/Acme",
+			"https://relay.example.com/send/acme/verify",
+			"https://relay.example.com/send/acme?x=1",
+			"https://user@relay.example.com/send/acme",
+		):
+			with self.assertRaises(CloudflareEmailError, msg=url):
+				check_relay_url(url)
 
 
 class TestVerifyToken(unittest.TestCase):

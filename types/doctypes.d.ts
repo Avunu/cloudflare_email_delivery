@@ -254,8 +254,10 @@ declare global {
 			reply_to_addresses: FrappeChildRow<"Reply To Address">[];
 			/** Delivery Status Notification Type · Select */
 			dsn_notify_type?: "SUCCESS" | "FAILURE" | "DELAY" | "SUCCESS,FAILURE" | "SUCCESS,FAILURE,DELAY" | "NEVER" | "" | null;
-			/** Cloudflare Enabled · Check · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.json */
-			cf_enabled?: 0 | 1;
+			/** Cloudflare Sending · Check · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.json */
+			cf_send_enabled?: 0 | 1;
+			/** Cloudflare Receiving · Check · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_account.json */
+			cf_receive_enabled?: 0 | 1;
 		}
 
 		/**
@@ -296,10 +298,14 @@ declare global {
 			sent_folder_name?: string | null;
 			/** Send via Cloudflare · Check · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
 			send_via_cloudflare?: 0 | 1;
+			/** Relay Send URL · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
+			cf_relay_url?: string | null;
 			/** Cloudflare Account ID · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
 			cf_account_id?: string | null;
 			/** Cloudflare API Token · Password · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
 			cf_api_token?: string | null;
+			/** Receive via Cloudflare · Check · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
+			receive_via_cloudflare?: 0 | 1;
 			/** Webhook URL · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */
 			cf_webhook_url?: string | null;
 			/** Webhook Key · Data · Custom Field, cloudflare_email_delivery/cloudflare_email_delivery/cloudflare_email_delivery/custom/email_domain.json */

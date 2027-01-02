@@ -29,17 +29,17 @@ This page describes the design behind the code, for developers. For commands, te
 
 ## Hooks
 
-| Hook                             | Target                                       | Purpose                                                                                                               |
-| -------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `extend_doctype_class`           | Email Domain → `CloudflareEmailDomain`       | Verify the API token instead of testing SMTP and IMAP connections, generate the webhook key and secret, build the URL |
-| `extend_doctype_class`           | Email Account → `CloudflareEmailAccount`     | Clear the server fields, no-op the IMAP pull                                                                          |
-| `override_email_send`            | `email_domain.send`                          | Send through the Email Sending API, or through Frappe Mail or SMTP for other accounts                                 |
-| `doctype_js`                     | Email Domain → `public/js/email_domain.js`   | The copy and regenerate buttons                                                                                       |
-| `doctype_js`                     | Email Account → `public/js/email_account.js` | Drops the **Pull Emails** button                                                                                      |
-| `after_install`, `after_migrate` | `relay_user.ensure_relay_user`               | Create the relay user, role and permission rule, or reset them to least privilege                                     |
-| `before_uninstall`               | `relay_user.remove_relay_user`               | Remove the relay user, role and permission rule                                                                       |
+| Hook                             | Target                                       | Purpose                                                                                                                            |
+| -------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `extend_doctype_class`           | Email Domain → `CloudflareEmailDomain`       | Verify the relay or the API token instead of testing SMTP and IMAP connections, generate the webhook key and secret, build the URL |
+| `extend_doctype_class`           | Email Account → `CloudflareEmailAccount`     | Clear the server fields, no-op the IMAP pull                                                                                       |
+| `override_email_send`            | `email_domain.send`                          | Send through the relay or the Email Sending API, or through Frappe Mail or SMTP for other accounts                                 |
+| `doctype_js`                     | Email Domain → `public/js/email_domain.js`   | The copy and regenerate buttons                                                                                                    |
+| `doctype_js`                     | Email Account → `public/js/email_account.js` | Drops the **Pull Emails** button                                                                                                   |
+| `after_install`, `after_migrate` | `relay_user.ensure_relay_user`               | Create the relay user, role and permission rule, or reset them to least privilege                                                  |
+| `before_uninstall`               | `relay_user.remove_relay_user`               | Remove the relay user, role and permission rule                                                                                    |
 
-The controllers are extensions, not overrides: each subclasses the stock controller, and Frappe stacks it with any other app that extends or overrides the same doctype. Every method checks whether the account's domain has `send_via_cloudflare` and calls `super()` when it does not. The one exception is `CloudflareEmailAccount.there_must_be_only_one_default`, which replaces Frappe's version for every account: it clears the other accounts' default flags with one database update instead of loading and saving each of them, which would re-run their connection checks.
+The controllers are extensions, not overrides: each subclasses the stock controller, and Frappe stacks it with any other app that extends or overrides the same doctype. Every method checks whether the account's domain sends (`send_via_cloudflare`) or receives (`receive_via_cloudflare`) through Cloudflare, and calls `super()` for a direction that does not. The one exception is `CloudflareEmailAccount.there_must_be_only_one_default`, which replaces Frappe's version for every account: it clears the other accounts' default flags with one database update instead of loading and saving each of them, which would re-run their connection checks.
 
 Both modules keep an alias under the old class name (`EmailDomain`, `EmailAccount`), so that documents cached in Redis before the switch to `extend_doctype_class` still unpickle. They can go once every site has cleared its cache.
 
@@ -61,7 +61,7 @@ In a test run without `frappe.flags.testing_email`, `send` stores the message in
 `api.inbound` is a guest, POST-only whitelisted method. It never lets an exception escape, because Frappe would turn it into a `417` or `500` with a traceback, and the relay reads `417` as a permanent rejection. In order, it:
 
 1. refuses a `Content-Length` over 26 MiB (`413`);
-2. finds the Email Domain with that `cf_webhook_key` and **Send via Cloudflare** (`401` otherwise);
+2. finds the Email Domain with that `cf_webhook_key` and **Receive via Cloudflare** (`401` otherwise);
 3. reads the body, checks its size again, and verifies the signature against the domain's secret with `relay.verify_signature` (`401`);
 4. decodes and checks the envelope headers (`422`) and prepends them as `Delivered-To` and `Return-Path` when the message lacks them;
 5. checks that the domain of `Delivered-To`, or of the envelope recipient, is the Email Domain (`422`), then picks the Email Account with `_find_account`: the one on the domain with **Enable Incoming** whose `email_id` is that address (case-insensitive), else the domain's `cf_catch_all_account` if it still has **Enable Incoming**, else `422`;

@@ -12,73 +12,85 @@ from frappe.types import DF
 class CloudflareEmailAccount(BaseEmailAccount):
 	"""Registered with ``extend_doctype_class``: frappe stacks it on the stock (or
 	another app's overriding) controller. Every method here except
-	``there_must_be_only_one_default`` calls ``super()`` for an account whose domain
-	does not use Cloudflare; that one replaces core's version for every account on
-	the site (see its docstring)."""
+	``there_must_be_only_one_default`` calls ``super()`` for a direction that does not use
+	Cloudflare; that one replaces core's version for every account on the site (see its
+	docstring)."""
 
 	if TYPE_CHECKING:
-		cf_enabled: DF.Check
+		cf_receive_enabled: DF.Check
+		cf_send_enabled: DF.Check
 
-	def _is_cloudflare_domain(self) -> bool:
-		"""Return True if the linked Email Domain has send_via_cloudflare enabled."""
+	def _cloudflare_directions(self) -> tuple[bool, bool]:
+		"""``(sends, receives)``: whether the linked Email Domain sends and receives via Cloudflare."""
 		if not self.domain:
-			return False
-		return bool(frappe.db.get_value("Email Domain", self.domain, "send_via_cloudflare"))
+			return False, False
+		domain = frappe.db.get_value(
+			"Email Domain", self.domain, ["send_via_cloudflare", "receive_via_cloudflare"], as_dict=True
+		)
+		return bool(domain and domain.send_via_cloudflare), bool(domain and domain.receive_via_cloudflare)
 
 	# -- validation ------------------------------------------------------------
 
 	def validate(self):
-		"""A Cloudflare account has no IMAP/POP or SMTP server: outbound goes to the
-		Email Sending API, inbound arrives from the relay (through its domain's webhook,
-		which picks the account by recipient address). Everything core would
-		test a connection for is blanked, and the base validation runs with the
-		``in_install`` flag so it skips connection tests and the password rule."""
-		if not self._is_cloudflare_domain():
+		"""A direction that goes through Cloudflare has no server: outbound goes to the Email
+		Sending API, inbound arrives from the relay through its domain's webhook, which picks
+		the account by recipient address. The server fields of those directions are blanked.
+		Core checks a direction only while its Enable flag is set, so the flags are off for the
+		Cloudflare directions while core validates; the other direction keeps its connection
+		test and password rule."""
+		sends, receives = self._cloudflare_directions()
+		if not (sends or receives):
 			super().validate()
 			return
-		self.cf_enabled = 1
-		self.use_imap = 0
-		self.use_starttls = 0
-		self.email_server = None
-		self.smtp_server = None
-		self.awaiting_password = 0
-		_prev = frappe.local.flags.in_install
-		frappe.local.flags.in_install = True
+		self.cf_send_enabled = int(sends)
+		self.cf_receive_enabled = int(receives)
+		if receives:
+			self.use_imap = 0
+			self.use_starttls = 0
+			self.email_server = None
+		if sends:
+			self.smtp_server = None
+		if sends and receives:
+			self.awaiting_password = 0
+		enable_incoming, enable_outgoing = self.enable_incoming, self.enable_outgoing
+		self.enable_incoming = int(enable_incoming and not receives)
+		self.enable_outgoing = int(enable_outgoing and not sends)
 		try:
 			super().validate()
 		finally:
-			frappe.local.flags.in_install = _prev
+			self.enable_incoming, self.enable_outgoing = enable_incoming, enable_outgoing
 
 	# -- no SMTP -----------------------------------------------------------------
 
 	def validate_smtp_conn(self):
 		"""Skip SMTP validation when the domain sends via Cloudflare."""
-		if self._is_cloudflare_domain():
+		if self._cloudflare_directions()[0]:
 			return
 		return super().validate_smtp_conn()
 
 	def get_smtp_server(self):
-		"""No SMTPServer for a Cloudflare domain — the send hook posts to the API."""
-		if self._is_cloudflare_domain():
+		"""No SMTPServer for a domain that sends via Cloudflare — the send hook posts to the API."""
+		if self._cloudflare_directions()[0]:
 			return None
 		return super().get_smtp_server()
 
 	def append_email_to_sent_folder(self, message):
-		"""Nothing to append to: there is no IMAP mailbox."""
-		if self._is_cloudflare_domain():
+		"""Nothing to append to when the domain receives via Cloudflare: there is no IMAP mailbox."""
+		if self._cloudflare_directions()[1]:
 			return
 		return super().append_email_to_sent_folder(message)
 
 	# -- no polling ---------------------------------------------------------------
 
 	def get_inbound_mails(self):
-		"""The scheduler's pull is a no-op: the relay pushes to ``api.inbound``."""
-		if self._is_cloudflare_domain():
+		"""The scheduler's pull is a no-op when the domain receives via Cloudflare: the relay
+		pushes to ``api.inbound``."""
+		if self._cloudflare_directions()[1]:
 			return []
 		return super().get_inbound_mails()
 
 	def get_incoming_server(self, in_receive=False, email_sync_rule="UNSEEN"):
-		if self._is_cloudflare_domain():
+		if self._cloudflare_directions()[1]:
 			frappe.throw(
 				_(
 					"Email Account {0} receives mail from the Cloudflare email relay; there is no IMAP/POP server."
